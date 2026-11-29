@@ -74,12 +74,12 @@ void ZcTrain_Draw(void) {
     dl->AddCircle(ImVec2(lx, ly), lr, IM_COL32(255, 255, 255, 140), 0, 1.0f + s * 0.5f);
 
     // O resultado.
-    char text[64];
+    char text[96];
     ImU32 col = IM_COL32(255, 255, 255, 255);
     switch (v.kind) {
     case ZC_PERFECT: snprintf(text, sizeof(text), "PERFEITO!"); col = IM_COL32(90, 255, 130, 255); break;
     case ZC_EARLY:
-        snprintf(text, sizeof(text), "%d frame%s CEDO", -v.diff, v.diff == -1 ? "" : "s");
+        snprintf(text, sizeof(text), "acertos %d/%d   auto %d   sequencia %d   melhor %d", v.hits, v.tries, v.autos, v.streak, v.best);
         col = IM_COL32(255, 220, 80, 255);
         break;
     case ZC_LATE:
@@ -137,6 +137,16 @@ void ZcTrain_Tab(float scale) {
     ImGui::SetItemTooltip("Mostra, a cada golpe do adversario, se o seu Cima + Quadrado veio cedo, tarde ou no frame certo.\n"
                           "A luz pisca no frame exato do primeiro hit de cada golpe (verde: ali o counter era possivel).\n"
                           "So le o jogo: nao muda a luta, e por isso tambem aparece no online.");
+    bool autoz = PortZc_Auto() != 0;
+    if (ImGui::Checkbox("Auto Z-Counter (Cima + Quadrado sozinho)", &autoz)) {
+        PortZc_SetAuto(autoz ? 1 : 0);
+    }
+    ImGui::SetItemTooltip("Abre a janela do counter no frame exato do primeiro hit do adversario: voce nao precisa apertar nada.\n"
+                          "Vale tambem no online se a conexao tiver rollback (o pad e enviado aos dois lados).\n"
+                          "Cada disparo aparece como 'auto N' nos numeros da sessao.");
+    if (autoz) {
+        ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "Auto ligado: o counter sai sozinho no frame certo.");
+    }
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
