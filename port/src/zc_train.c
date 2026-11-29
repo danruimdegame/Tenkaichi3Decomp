@@ -11,12 +11,6 @@
  * cada frame: o aperto (aceito ou travado), o teste do primeiro hit de cada golpe e o counter que saiu. Isto
  * compara os frames e guarda o resultado para o painel (gs/zc_train_ui.cpp), que o desenha.
  *
- * O avisador só lê: não escreve na memória do jogo nem tira números do gerador do jogo, então vale também no
- * online (as partidas continuam iguais nos dois lados). Os frames refeitos por um rollback não são contados de novo:
- * o painel mostra o que aconteceu na tela na hora. O boneco
- * (PortZc_DummyButtons, chamado em btl_ai_mgr.c) troca os botões da IA do lado da CPU por um roteiro, e a vida e
- * o ki infinitos (PortZc_Refill) escrevem nas barras: os dois só valem fora do online. As variáveis daqui não são
- * estado do jogo (port/tools/make_state.py).
  */
 #include <stdint.h>
 #include <string.h>
@@ -34,10 +28,11 @@ extern void Port_SettingsWrite(void);
 #define FAR (-100000)
 
 /* As opções (aba Treino do F1). */
-static volatile int sLoaded, sOverlay, sDummy, sPeriod, sRefill;
+static volatile int sLoaded, sAuto, sOverlay, sDummy, sPeriod, sRefill;
 
 static void load(void) {
     if (!sLoaded) {
+        sAuto = Port_Setting("zc_auto", 0);          /* desligado por default */
         sOverlay = Port_Setting("zc_overlay", 1);
         sDummy = Port_Setting("zc_dummy", 0);
         sPeriod = Port_Setting("zc_period", 45);
@@ -49,11 +44,13 @@ static void load(void) {
     }
 }
 
+int PortZc_Auto(void) { load(); return sAuto; }
 int PortZc_Overlay(void) { load(); return sOverlay; }
 int PortZc_Dummy(void) { load(); return sDummy; }
 int PortZc_Period(void) { load(); return sPeriod; }
 int PortZc_RefillOn(void) { load(); return sRefill; }
 
+void PortZc_SetAuto(int on) { load(); sAuto = on; Port_SettingSave("zc_auto", on); Port_SettingsWrite(); }
 void PortZc_SetOverlay(int on) { load(); sOverlay = on; Port_SettingSave("zc_overlay", on); Port_SettingsWrite(); }
 void PortZc_SetDummy(int mode) { load(); sDummy = mode; Port_SettingSave("zc_dummy", mode); Port_SettingsWrite(); }
 void PortZc_SetPeriod(int frames) { load(); sPeriod = frames; Port_SettingSave("zc_period", frames); }
@@ -80,6 +77,25 @@ static int human_side(void) {
         return Port_NetMe() == 1 ? 1 : 0;
     }
     return sCpu[0] && !sCpu[1] ? 1 : 0;
+}
+
+/* Auto Z-Counter: decide o primeiro hit em que Cima + Quadrado deve entrar. Não vale em frames refeitos: nesses o
+   pad corrigido já está aplicado, e pedir de novo faria um looping de rollback. */
+int PortZc_AutoAllowed(int d, int firstHit, int anim) {
+    load();
+    return sAuto && !gPortResim && d >= 0 && d < 2 && d == human_side() && firstHit && anim;
+}
+
+void PortZc_AutoPress(int d) {
+    ZcSide *s;
+
+    if (gPortResim || d < 0 || d > 1 || d != human_side()) {
+        return;
+    }
+    s = &sSide[d];
+    s->pressFrame = sFrame;   /* o PortZc_HitTest deste mesmo frame vê diff 0 */
+    s->pressLocked = 0;
+    sView.autos++;
 }
 
 static void post(int d, int kind, int diff, int anim) {
@@ -222,7 +238,7 @@ void PortZc_View(PortZcView *out) {
 }
 
 void PortZc_ResetStats(void) {
-    sView.tries = sView.hits = sView.streak = sView.best = sView.counters = 0;
+    sView.tries = sView.hits = sView.streak = sView.best = sView.counters = sView.autos = 0;
     sView.kind = ZC_NONE;
     sView.seq++;
 }
