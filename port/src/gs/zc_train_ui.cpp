@@ -89,7 +89,7 @@ void ZcTrain_Draw(void) {
     switch (v.kind) {
     case ZC_PERFECT: snprintf(text, sizeof(text), "PERFEITO!"); col = IM_COL32(90, 255, 130, 255); break;
     case ZC_EARLY:
-        snprintf(text, sizeof(text), "acertos %d/%d   auto %d   sequencia %d   melhor %d", v.hits, v.tries, v.autos, v.streak, v.best);
+        snprintf(text, sizeof(text), "%d frame%s CEDO", -v.diff, v.diff == -1 ? "" : "s");
         col = IM_COL32(255, 220, 80, 255);
         break;
     case ZC_LATE:
@@ -133,7 +133,7 @@ void ZcTrain_Draw(void) {
     }
 
     // Os números da sessão.
-    snprintf(text, sizeof(text), "acertos %d/%d   sequencia %d   melhor %d", v.hits, v.tries, v.streak, v.best);
+    snprintf(text, sizeof(text), "acertos %d/%d   auto %d   sequencia %d   melhor %d", v.hits, v.tries, v.autos, v.streak, v.best);
     te = font->CalcTextSizeA(small, 10000.0f, 0.0f, text);
     outlined(dl, font, small, ImVec2(x0 + (pw - te.x) * 0.5f, y0 + ph - small - 4.0f * s), IM_COL32(220, 225, 240, 230), text);
 }
@@ -148,7 +148,7 @@ void ZcTrain_Tab(float scale) {
                           "A luz pisca no frame exato do primeiro hit de cada golpe (verde: ali o counter era possivel).\n"
                           "So le o jogo: nao muda a luta, e por isso tambem aparece no online.");
     bool autoz = PortZc_Auto() != 0;
-    if (ImGui::Checkbox("Auto Z-Counter", &autoz)) {
+    if (ImGui::Checkbox("Auto Z-Counter (Espaco / Cima + Quadrado sozinho)", &autoz)) {
         PortZc_SetAuto(autoz ? 1 : 0);
     }
     ImGui::SetItemTooltip("Abre a janela do counter no frame exato do primeiro hit do adversario: voce nao precisa apertar nada.\n"

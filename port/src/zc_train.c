@@ -11,6 +11,14 @@
  * cada frame: o aperto (aceito ou travado), o teste do primeiro hit de cada golpe e o counter que saiu. Isto
  * compara os frames e guarda o resultado para o painel (gs/zc_train_ui.cpp), que o desenha.
  *
+ * O avisador só lê: não escreve na memória do jogo nem tira números do gerador do jogo, então vale também no
+ * online. O auto (PortZc_AutoAllowed/AutoPress, chamado em btl_char_hit.c) abre a janela no frame exato do primeiro
+ * hit: offline ele escreve a janela direto; online ele corrige o pad que este lado já enviou (Port_NetAutoPress) e
+ * o blank é refeito com rollback, para os dois lados chegarem ao mesmo estado. Sem rollback o auto não atua online.
+ * Só a contagem do painel ignora os frames refeitos. O boneco (PortZc_DummyButtons, chamado em btl_ai_mgr.c) troca
+ * os botões da IA do lado da CPU por um roteiro, e a vida e o ki infinitos (PortZc_Refill) escrevem nas barras: os
+ * dois só valem fora do online. As
+ * variáveis daqui não são estado do jogo (port/tools/make_state.py).
  */
 #include <stdint.h>
 #include <string.h>

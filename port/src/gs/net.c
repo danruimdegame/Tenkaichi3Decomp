@@ -308,6 +308,7 @@ static int sSock = -1, sMe, sDelay = 2, sConnected, sLoss, sLagMs;
 static struct sockaddr_in sPeer;
 static uint8_t sIn[2][RING][PAD]; /* [player][blank % RING] */
 static uint32_t sHave[2];         /* inputs known for blanks below this */
+static uint32_t sPub;             /* local blanks already sent: the pad of blank b is published in blank b+1, so the auto can fix b first */
 static uint32_t sTick;            /* the blank the game is in */
 static FILE *sScript;
 static uint64_t sWaitNs, sWaits;
@@ -731,7 +732,7 @@ static char sBannerSaid[NAME_LEN + 8]; /* what session_banner last put up (empty
 static void send_inputs(void) {
     uint8_t pkt[IN_HEAD + REDUNDANT * PAD];
     uint32_t tsend = now_ms(), techo = sEchoTs, thold = sEchoTs != 0 ? tsend - sEchoAtMs : 0;
-    uint32_t magic = MAGIC, type = T_INPUT, n = sHave[sMe] < REDUNDANT ? sHave[sMe] : REDUNDANT, base = sHave[sMe] - n, i;
+    uint32_t magic = MAGIC, type = T_INPUT, n = sPub < REDUNDANT ? sPub : REDUNDANT, base = sPub - n, i;
     int32_t ahead = (int32_t)sTick - (int32_t)sHave[!sMe]; /* how far this copy is beyond the input it has from the other */
 
     memcpy(pkt, &magic, 4);
@@ -2209,6 +2210,7 @@ static void net_start(int role, const char *host, const char *join) {
         memcpy(sIn[1][i], kIdle, PAD);
     }
     sHave[0] = sHave[1] = (uint32_t)sDelay + 1;
+    sPub = (uint32_t)sDelay + 1;
     if (sMode == 3) {
         fprintf(stderr, "bt3: net: spectating \"%s\" vs \"%s\": the host has %u blanks of the match; game speed %d%%\n", sNames[0], sNames[1], (unsigned)sSpecHead,
                 rules_speed());
@@ -2336,6 +2338,11 @@ static void sample_local(unsigned tick) {
     }
     memcpy(sIn[sMe][at % RING], mine, PAD);
     sHave[sMe] = at + 1;
+    /* Publica o pad do blank anterior, não o deste blank: o auto corrige o pad no blank em que o golpe é
+       testado, antes de ele sair na rede, para o adversário fazer rollback junto (ver Port_NetAutoPress). */
+    if (sPub < tick) {
+        sPub = tick;
+    }
 }
 
 #define QUIET_NS 6000000000ull /* this long without the input the game is waiting for: the other player is gone */
@@ -2388,27 +2395,31 @@ static void bye_at_exit(void) {
     }
     fprintf(stderr, "bt3: net: the program ends: the other player is told\n");
 }
-/* Auto Z-Counter: troca o pad JÁ ENVIADO deste lado no blank `tick` por Cima + Quadrado. Os pacotes repetem os
-   últimos 16 blanks, então o outro lado recebe a correção; aqui o roll_tick abaixo refaz o blank. Sem rollback
-   não há como corrigir um blank passado: devolve 0 e o auto fica sem efeito online. */
+
+/* Auto Z-Counter: troca o pad deste lado no blank `tick` por Cima + Quadrado ANTES de ele sair na rede (o pad de
+   um blank só é publicado no blank seguinte, ver sPub), para que o adversário também faça rollback e os dois
+   cheguem ao mesmo estado. Sem rollback não há como corrigir um blank já enviado: devolve 0. */
 int Port_NetAutoPress(unsigned tick) {
     unsigned char *p;
 
-    if (sMode <= 0 || sMe < 0 || sMe > 1 || sRollMax <= 0) {
+    if (sMode <= 0 || sMe < 0 || sMe > 1 || sRollMax <= 0 || tick < sPub) {
         return 0;
     }
     p = sIn[sMe][tick % RING];
     p[0] = (unsigned char)(p[0] & ~0x10u); /* Cima: bit ativo é 0 */
     p[1] = (unsigned char)(p[1] & ~0x80u); /* Quadrado: bit ativo é 0 */
-    p = sIn[sMe][(tick + 1) % RING];
-    p[0] = (unsigned char)(p[0] | 0x10u);  /* solta no frame seguinte: é um toque, não um segurar */
-    p[1] = (unsigned char)(p[1] | 0x80u);
+    if ((tick + 1) >= sPub) { /* o release só vale se o blank seguinte ainda não tiver saído */
+        p = sIn[sMe][(tick + 1) % RING];
+        p[0] = (unsigned char)(p[0] | 0x10u);  /* solta no frame seguinte: é um toque, não um segurar */
+        p[1] = (unsigned char)(p[1] | 0x80u);
+    }
     if (!sAutoPending || tick >= sAutoTick) {
         sAutoTick = tick;
         sAutoPending = 1;
     }
     return 1;
 }
+
 /*
  * Rollback. Each blank's state is saved before the blank reads its pads (Port_RollSave). The other player's pad
  * for a blank whose input has not arrived reads as their last known input, and what each blank was given is
@@ -2651,6 +2662,7 @@ static void warp_tick(unsigned tick) {
             sHave[k]++;
         }
     }
+    sPub = sHave[sMe]; /* no warp nobody changes a pad: nothing is held back */
     memcpy(sUsed[tick % RING], kIdle, PAD); /* (what the rollback's reading of the other pad gives) */
     sync_note(tick);
     sync_check(tick, tick);
@@ -2895,6 +2907,7 @@ void Port_NetBeginTick(unsigned tick) {
         return;
     }
     sample_local(tick);
+    sPub = sHave[sMe]; /* without rollback there is no correction to make: publish at once */
     if (sLagMs != 0) {
         SDL_Delay((Uint32)sLagMs); /* (a crude stand-in for a slow line: everything this copy sends is late) */
     }
@@ -2958,6 +2971,11 @@ void Port_NetInput(int player, unsigned char *data) {
     }
     if (sRollMax > 0 && player == !sMe) {
         memcpy(data, sUsed[sTick % RING], PAD); /* their real input, or the guess (roll_tick) */
+        return;
+    }
+    if (sRollMax > 0 && player == sMe) {
+        /* gravado com um blank de antecedência; não espera pela publicação na rede */
+        memcpy(data, sTick < sHave[sMe] ? sIn[sMe][sTick % RING] : kIdle, PAD);
         return;
     }
     memcpy(data, player >= 0 && player < 2 && sTick < sHave[player] ? sIn[player][sTick % RING] : kIdle, PAD);

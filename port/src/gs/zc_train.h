@@ -37,16 +37,16 @@ typedef struct {
     int flashAnim;
     int lockout;   /* frames de trava que faltam, 0 = livre */
     int tries, hits, streak, best, counters;
-    int autos; 
+    int autos;     /* counters disparados pelo auto (Cima + Quadrado automático) */
 } PortZcView;
 
 void PortZc_View(PortZcView *out);
 void PortZc_ResetStats(void);
 
-int PortZc_Auto(void);                               
+int PortZc_Auto(void);                                  /* ligado na aba Treino (também no online) */
 void PortZc_SetAuto(int on);
-int PortZc_AutoAllowed(int d, int firstHit, int anim);  
-void PortZc_AutoPress(int d);                          
+int PortZc_AutoAllowed(int d, int firstHit, int anim);  /* decide se este primeiro hit merece o auto */
+void PortZc_AutoPress(int d);                           /* registra o aperto sintético no frame do hit */
 
 int PortZc_Overlay(void);
 int PortZc_Dummy(void);
