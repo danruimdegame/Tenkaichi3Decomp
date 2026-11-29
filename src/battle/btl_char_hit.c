@@ -1058,9 +1058,27 @@ void BtlHit_TestHit(HitChr *chr) {
             BtlChar_SetHeldFlag(chr, 0x60);
 #ifdef PORT
             {
-                /* port/src/zc_train.c: o frame em que o Z-Counter teria de ser apertado (só lê) */
+                /* port/src/zc_train.c: o frame em que o Z-Counter teria de ser apertado. Com o auto ligado,
+                   offline a janela abre aqui; online o pad deste lado é corrigido e o frame é refeito. */
                 extern void PortZc_HitTest(s32 d, s32 firstHit, s32 anim);
-                PortZc_HitTest(oppIdx, obj->hitNo == 0, (BtlAnim_GetFlags(BtlAnim_GetId(opp)) & 0x31) != 0);
+                extern int PortZc_AutoAllowed(s32 d, s32 firstHit, s32 anim);
+                extern void PortZc_AutoPress(s32 d);
+                extern int Port_NetActive(void);
+                extern int Port_NetAutoPress(unsigned tick);
+                extern unsigned Port_NetTick(void);
+                s32 firstHit = obj->hitNo == 0;
+                s32 anim = (BtlAnim_GetFlags(BtlAnim_GetId(opp)) & 0x31) != 0;
+                if (PortZc_AutoAllowed(oppIdx, firstHit, anim)) {
+                    if (Port_NetActive()) {
+                        if (Port_NetAutoPress(Port_NetTick())) {
+                            PortZc_AutoPress(oppIdx);
+                        }
+                    } else {
+                        PortZc_AutoPress(oppIdx);
+                        opp->unk1070 = 1;   /* a janela (+0x1070) vale neste frame */
+                    }
+                }
+                PortZc_HitTest(oppIdx, firstHit, anim);
             }
 #endif
             if (BtlHit_IsVoid(chr, opp) || BtlHit_CheckDodge(chr, opp) || BtlHit_CheckArmor(chr, opp) ||
