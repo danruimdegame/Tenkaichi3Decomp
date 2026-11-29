@@ -320,6 +320,8 @@ extern void Port_RollBack(int k);
 extern int gPortResim;
 int Port_NetWarp(void);
 static int sRollMax, sResim, sRollBegun;
+static int sAutoPending;      /* o auto quer refazer um blank com o pad deste lado corrigido */
+static unsigned sAutoTick;    /* o blank a refazer */
 static uint8_t sUsed[RING][PAD]; /* what the other player's pad read in each blank */
 static uint32_t sChecked;        /* blanks below this were given the other player's real input */
 static uint32_t sLive;           /* during a re-run: the blank that was the present when it began */
@@ -1848,6 +1850,7 @@ static void net_start(int role, const char *host, const char *join) {
         }
         sWatchCount = sListDirty = 0;
         sLogN = 0;
+        sAutoPending = 0;
         for (i = 0; i < 2; i++) {
             NoteLog *l = i == 0 ? &sNotesSure : &sNotesOwn;
             if (l->has != NULL) {
@@ -2385,7 +2388,27 @@ static void bye_at_exit(void) {
     }
     fprintf(stderr, "bt3: net: the program ends: the other player is told\n");
 }
+/* Auto Z-Counter: troca o pad JÁ ENVIADO deste lado no blank `tick` por Cima + Quadrado. Os pacotes repetem os
+   últimos 16 blanks, então o outro lado recebe a correção; aqui o roll_tick abaixo refaz o blank. Sem rollback
+   não há como corrigir um blank passado: devolve 0 e o auto fica sem efeito online. */
+int Port_NetAutoPress(unsigned tick) {
+    unsigned char *p;
 
+    if (sMode <= 0 || sMe < 0 || sMe > 1 || sRollMax <= 0) {
+        return 0;
+    }
+    p = sIn[sMe][tick % RING];
+    p[0] = (unsigned char)(p[0] & ~0x10u); /* Cima: bit ativo é 0 */
+    p[1] = (unsigned char)(p[1] & ~0x80u); /* Quadrado: bit ativo é 0 */
+    p = sIn[sMe][(tick + 1) % RING];
+    p[0] = (unsigned char)(p[0] | 0x10u);  /* solta no frame seguinte: é um toque, não um segurar */
+    p[1] = (unsigned char)(p[1] | 0x80u);
+    if (!sAutoPending || tick >= sAutoTick) {
+        sAutoTick = tick;
+        sAutoPending = 1;
+    }
+    return 1;
+}
 /*
  * Rollback. Each blank's state is saved before the blank reads its pads (Port_RollSave). The other player's pad
  * for a blank whose input has not arrived reads as their last known input, and what each blank was given is
@@ -2402,6 +2425,21 @@ static void roll_tick(unsigned tick) {
         sChecked = tick; /* nothing was given to an earlier blank */
     }
     sync_note(tick); /* (the game as this blank finds it, whether the blank is new or run again) */
+    if (sAutoPending && tick > sAutoTick && tick - sAutoTick <= (unsigned)sRollMax) {
+        unsigned at = sAutoTick;
+        sAutoPending = 0;
+        sLive = tick;
+        sResimFrom = at;
+        sResim = 1;
+        sRollbacks++;
+        sRollTicks += tick - at;
+        sSecRoll++;
+        sSecRollTicks += tick - at;
+        gPortResim = 1;
+        Port_RollBack((int)(tick - at)); /* não volta: refaz `at` com o pad corrigido */
+    } else if (sAutoPending && tick > sAutoTick + (unsigned)sRollMax) {
+        sAutoPending = 0; /* passou do limite: não dá mais para refazer */
+    }
     if (sResim && tick >= sLive) {
         extern void PortSe_RunAgainEnds(unsigned first, unsigned live); /* snd_se.c */
         sResim = 0; /* caught up: this blank is the present again */
