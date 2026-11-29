@@ -37,10 +37,16 @@ typedef struct {
     int flashAnim;
     int lockout;   /* frames de trava que faltam, 0 = livre */
     int tries, hits, streak, best, counters;
+    int autos; 
 } PortZcView;
 
 void PortZc_View(PortZcView *out);
 void PortZc_ResetStats(void);
+
+int PortZc_Auto(void);                               
+void PortZc_SetAuto(int on);
+int PortZc_AutoAllowed(int d, int firstHit, int anim);  
+void PortZc_AutoPress(int d);                          
 
 int PortZc_Overlay(void);
 int PortZc_Dummy(void);
