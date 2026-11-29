@@ -1,22 +1,15 @@
-# Versão com o Treino de Z-Counter sempre em dia com o projeto oficial.
+# Versão com o Treino de Z-Counter compilada direto da main deste fork.
 #
-# Uma vez por dia (e pelo botão "Run workflow"): pega a ÚLTIMA VERSÃO PUBLICADA do projeto oficial
-# (z3xox/Tenkaichi3Decomp, a tag v* mais alta, não o código em desenvolvimento da main), aplica por cima os commits
-# do mod desta main, compila o zip do Windows e o publica como release "treino-<versão>-<mod>". Assim o programa
-# tem o mesmo número de versão das cópias oficiais, que o online exige. O link de download fica sempre em
-#     https://github.com/<este fork>/releases/latest
-# e quem baixa não precisa de conta no GitHub.
+# A main tem PORT_RELEASE 139 e NET_VERSION 6, iguais aos da versão oficial v0.1.39.6
+# (os arquivos port/src/gs/net*.c, port/src/port_release.h e port/tools/buildkey.py são idênticos).
+# Assim o exe fala exatamente o mesmo protocolo online; a diferença é só o treino.
 #
-# A chave do servidor de partidas: se os criadores do projeto te autorizarem e te passarem a chave da versão,
-# guarde-a em Settings -> Secrets and variables -> Actions -> New repository secret, nome BT3_BUILD_KEY. A
-# compilação a usa (o log diz "build key: given"); sem ela o programa sai sem chave. A chave vale para um número de
-# versão: a cada versão oficial nova é preciso a chave nova (port/matchmaking/README.md).
+# O número completo é fixado em 0.1.39.6 para o jogo não oferecer atualização, que apagaria o mod.
+# O secret BT3_BUILD_KEY (chave da release 139) é entregue à compilação; o log diz "build key: given".
 #
-# O programa compilado sai como versão "dev": ele nunca se atualiza sozinho para a versão oficial (o que apagaria
-# o mod).
-#
-# Se a versão oficial mudar exatamente as linhas que o mod toca, a aplicação falha e esta execução fica vermelha
-# (o GitHub manda um e-mail); a última versão publicada continua valendo até o mod ser ajustado.
+# Sem cherry-pick: a v0.1.39.6 oficial adicionou as abas "Mods" e "Tech", e o commit antigo do mod
+# mudou as mesmas linhas da aba "Treino" (conflito). Como o protocolo é idêntico, compilar a main
+# direto chega ao mesmo resultado sem esse conflito.
 name: treino
 
 on:
@@ -25,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "Compilar mesmo sem novidade no projeto oficial"
+        description: "Publicar mesmo sem novidade no mod"
         type: boolean
         default: false
 
@@ -41,47 +34,30 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
-      GH_REPO: ${{ github.repository }}   # (o gh preferiria o remoto "upstream", o oficial)
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Aplicar o mod sobre a última versão oficial
+      - name: Identificar a versão
         id: sync
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream https://github.com/z3xox/Tenkaichi3Decomp.git
-          git fetch --no-tags upstream main '+refs/tags/v*:refs/tags/v*'
-          ver=$(git tag -l 'v*' --sort=-v:refname | head -1)
-          if [ -z "$ver" ]; then echo "::error::Nenhuma versão oficial (tag v*) encontrada."; exit 1; fi
           mod=$(git rev-parse --short=7 HEAD)
-          tag="treino-$ver-$mod"
+          ver="0.1.39.6"
+          tag="treino-v$ver-$mod"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$ver" >> "$GITHUB_OUTPUT"
           if gh release view "$tag" >/dev/null 2>&1 && [ "$FORCE" != "true" ]; then
-            echo "A versão oficial $ver já foi publicada com este mod: nada a fazer."
+            echo "Esta versão do mod já foi publicada: nada a fazer."
             echo "skip=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # os commits do mod: os desta main que não estão na main oficial
-          commits=$(git rev-list --reverse --no-merges upstream/main..HEAD)
-          echo "Versão oficial: $ver"; echo "Commits do mod:"; git log --oneline --no-merges upstream/main..HEAD
-          git checkout -q -B treino-build "$ver"
-          for c in $commits; do
-            if ! git cherry-pick -x "$c"; then
-              git cherry-pick --abort || true
-              echo "::error title=Conflito com a versão oficial::A versão $ver mudou linhas que o mod também muda (commit $c). A última versão publicada continua valendo; o mod precisa ser ajustado."
-              exit 1
-            fi
-          done
           echo "skip=0" >> "$GITHUB_OUTPUT"
 
-      # O mesmo contêiner de compilação do release.yml (com o mesmo cache)
       - if: steps.sync.outputs.skip == '0'
         uses: docker/setup-buildx-action@v3
       - if: steps.sync.outputs.skip == '0'
@@ -96,10 +72,11 @@ jobs:
       - name: Compilar
         if: steps.sync.outputs.skip == '0'
         env:
-          BT3_BUILD_KEY: ${{ secrets.BT3_BUILD_KEY }}   # vazia sem o secret: programa sem chave
+          BT3_BUILD_KEY: ${{ secrets.BT3_BUILD_KEY }}
+          BT3_VERSION: ${{ steps.sync.outputs.version }}   # 0.1.39.6: sem aviso de atualização
         run: |
           mkdir -p port/build
-          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e BT3_BUILD_KEY -v "$PWD":/src -w /src \
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e BT3_BUILD_KEY -e BT3_VERSION -v "$PWD":/src -w /src \
             bt3-port-release:jammy sh port/release/inside.sh
 
       - name: Publicar
@@ -111,10 +88,9 @@ jobs:
         run: |
           mv port/build/Tenkaichi3Decomp-windows-x64.zip "port/build/Tenkaichi3Decomp-treino-windows-x64.zip"
           cat > notes.md <<EOF
-          Tenkaichi3Decomp com o **Treino de Z-Counter** (aba Treino no F1), feito sobre a versão oficial **$UP**.
+          Tenkaichi3Decomp com o **Treino de Z-Counter** (aba Treino no F1), compilado sobre a versão oficial **$UP**.
 
-          **Como instalar:** baixe o zip abaixo, renomeie o seu \`Tenkaichi3Decomp.exe\` para \`Tenkaichi3Decomp-original.exe\`
-          (para jogar online) e copie o \`Tenkaichi3Decomp.exe\` de dentro do zip para a pasta do jogo.
+          **Como instalar:** baixe o zip abaixo e copie o \`Tenkaichi3Decomp.exe\` de dentro dele para a pasta do jogo.
           Precisa do jogo já instalado com o seu próprio disco.
           EOF
           gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
