@@ -20,10 +20,20 @@ extern "C" void *BtlChar_FindByObjId(int objId); // o jogo: o lutador de um lado
 static int sSeenSeq = -1, sSeenFlash = -1;
 static Uint64 sResultAt, sFlashAt;
 
-// Se o painel deve aparecer agora.
+// Se o painel deve aparecer agora. Esta função é chamada todo frame por ui.cpp, então o atalho do auto entra aqui
+// mesmo: não precisa mexer em mais nenhum arquivo.
 bool ZcTrain_OverlayOn(void) {
+    bool fighting = BtlChar_FindByObjId(0) != NULL;
+    // Espaço confirma em menus; o atalho só vale dentro da luta.
+    static bool sAutoToggleHeld; // borda de subida: um aperto do Espaço alterna uma vez só
+    const bool *ks = SDL_GetKeyboardState(NULL);
+    bool held = fighting && ks != NULL && SDL_SCANCODE_SPACE < SDL_SCANCODE_COUNT && ks[SDL_SCANCODE_SPACE];
+    if (held && !sAutoToggleHeld) {
+        PortZc_SetAuto(PortZc_Auto() == 0); // Espaço liga/desliga e grava em zc_auto
+    }
+    sAutoToggleHeld = held;
     // (também no online: o painel só lê o jogo; não para quem só assiste, que não tem lado)
-    return PortZc_Overlay() && !Port_NetSpectating() && BtlChar_FindByObjId(0) != NULL && gUiPresentW > 0 && gUiPresentH > 0;
+    return PortZc_Overlay() && !Port_NetSpectating() && fighting && gUiPresentW > 0 && gUiPresentH > 0;
 }
 
 static void outlined(ImDrawList *dl, ImFont *font, float size, ImVec2 p, ImU32 col, const char *text) {
@@ -138,10 +148,11 @@ void ZcTrain_Tab(float scale) {
                           "A luz pisca no frame exato do primeiro hit de cada golpe (verde: ali o counter era possivel).\n"
                           "So le o jogo: nao muda a luta, e por isso tambem aparece no online.");
     bool autoz = PortZc_Auto() != 0;
-    if (ImGui::Checkbox("Auto Z-Counter (Cima + Quadrado sozinho)", &autoz)) {
+    if (ImGui::Checkbox("Auto Z-Counter", &autoz)) {
         PortZc_SetAuto(autoz ? 1 : 0);
     }
     ImGui::SetItemTooltip("Abre a janela do counter no frame exato do primeiro hit do adversario: voce nao precisa apertar nada.\n"
+                          "Espaco liga/desliga durante a luta, sem precisar abrir este menu (o estado fica gravado).\n"
                           "Vale tambem no online se a conexao tiver rollback (o pad e enviado aos dois lados).\n"
                           "Cada disparo aparece como 'auto N' nos numeros da sessao.");
     if (autoz) {
