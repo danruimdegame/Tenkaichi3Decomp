@@ -1,5 +1,8 @@
 #include "common.h"
 #include "battle/btl_char_hit.h"
+#ifdef PORT
+#include "sys/pad.h"
+#endif
 
 /* Fighter hit resolution, 0x1C7B30-0x1CA6D0. The frame flow and the structures are in battle/btl_char_hit.h.
  *
@@ -70,6 +73,11 @@ extern s32 BtlAnim_GetId(HitChr *chr);                           /* fighter + 0x
 extern u32 BtlAnim_GetFlags(s32 id);                             /* roster table 0, 0 when out of range */
 extern s32 BtlAct_GetCurrent(HitChr *chr);
 extern s32 BtlAct_GetCurrentClass(HitChr *chr);
+extern s32 BtlAct_IsTechniqueId(s32 id);
+extern s32 BtlSuper_IsThrow(HitChr *chr, s32 slot);
+#ifdef PORT
+extern Pad *BtlChar_GetPad(HitChr *chr);
+#endif
 extern s32 BtlAct_TestPoweredSkill(HitChr *chr, s32 mask);       /* flag 6 and parameter word & mask */
 extern s32 BtlColl_GetGuardKind(HitChr *chr);                   /* animation ids 0xEC..0xF7 -> 1..5: used here as the guard kind */
 extern s32 BtlColl_IsGuarding(HitChr *chr);                      /* that kind is 1..4 */
@@ -905,6 +913,28 @@ s32 BtlHit_CheckRush(void) {
         st = BtlAnim_GetFlags(BtlAnim_GetId(b));
         tech = BtlAct_GetCurrentClass(a);
         tf = BtlSuper_GetFlags(a, tech);
+#ifdef PORT
+        {
+            /* port/src/zc_train.c: Auto Teleport (R2 + R1). O golpe de agarre de um super é o contato de uma
+               técnica cuja reação é 0x22; no frame em que ele encosta, marca a guarda certeira: as flags de
+               invulnerabilidade e a esquiva 0x74/0x75 (o passo vazio que o BtlAct_CheckForced pede no frame
+               seguinte), como o jogo faz na janela da guarda (chr->unk107C). */
+            extern int PortZc_Teleport(s32 d, s32 isGrab, s32 r1r2);
+            s32 grab = tech >= 2 && tech <= 4 && BtlAct_IsTechniqueId(BtlAct_GetCurrent(a)) && BtlSuper_IsThrow(a, tech);
+            s32 r1r2 = (BtlChar_GetPad(b)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
+            if (PortZc_Teleport(b->player, grab, r1r2) == 1) {
+                BtlChar_SetFlag(b, 0x42);
+                BtlChar_SetFlag(b, 0x43);
+                BtlChar_SetFlag(b, 0x44);
+                BtlChar_SetFlag(b, 0x45);
+                BtlChar_SetFlag(b, 0x46);
+                BtlChar_SetFlag(b, BtlChar_FrameMod(2) ? 0x74 : 0x75); /* passo vazio no frame seguinte */
+                if (BtlMember_HasAbility(b, 0x22)) { /* o mesmo bônus da esquiva normal do jogo */
+                    BtlMember_AddBlast(b, 100000);
+                }
+            }
+        }
+#endif
         if (BtlChar_TestFlag(b, 0x42) || (st & 0x800)) {
             goto miss;
         }

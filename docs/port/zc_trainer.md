@@ -24,12 +24,21 @@ Um mod de treino para o Z-Counter (Cima + Quadrado). Fica na janela do F1, aba *
   Cima + Quadrado. Conta como `auto N` nos números da sessão. Offline abre a janela direto; online corrige o pad
   que este lado já enviou e refaz o frame com rollback, para o outro jogador ver o mesmo counter (sem rollback na
   conexão, o auto não atua online). Só a contagem do painel ignora os frames refeitos.
+- **Auto Teleport**: com **R2 + R1 segurados**, no frame exato em que um super de agarramento (técnica de rush com
+  reação de agarre, `BtlSuper_IsThrow`) encosta, o lutador faz sozinho a guarda certeira. O jogo (ver
+  `BtlHit_CheckRush`) abre a janela da guarda quando Circle é apertado (`chr->unk107C`,
+  `BtlMove_UpdateDefenseTimers`) e, com a animação de guarda, troca o contato do agarre por uma esquiva: o atacante
+  leva a flag 0x63 (erro) e o defensor 0x74/0x75, que viram o passo vazio (afterimage) no frame seguinte — ele fica
+  invulnerável (flags 0x42..0x46) e escapa do agarre, sem custar ki. Offline o mod marca isso direto; online ele
+  corrige o pad do frame com **Circle apertado** e o rollback refaz o frame nos dois lados. Sem rollback, não atua
+  online. Conta como `tp N` nos números da sessão. A opção `zc_teleport` (ligada por default) desliga o recurso.
 - **Boneco de treino**: troca os botões da IA do lado da CPU por um roteiro: golpe único em ritmo fixo, rush combo
   em loop, golpe único com intervalo aleatório, parado, ou só defende. Longe do adversário ele vai até você (dash).
 - **Vida e ki infinitos** enquanto o boneco está ligado.
 
 O boneco e a vida infinita escrevem no estado da luta: ficam desligados no online. O auto offline também escreve na
-janela de defesa; online ele entra como input enviado aos dois lados, por isso não causa desync.
+janela de defesa (e nas flags da esquiva); online ele entra como input enviado aos dois lados (pad corrigido e
+rollback), por isso não causa desync.
 
 ## Onde está
 
@@ -38,11 +47,12 @@ janela de defesa; online ele entra como input enviado aos dois lados, por isso n
 | `port/src/zc_train.c` | a lógica: compara os frames, guarda o resultado, o roteiro do boneco, as opções |
 | `port/src/gs/zc_train.h` | o que o painel lê |
 | `port/src/gs/zc_train_ui.cpp` | o painel e a aba Treino |
-| `src/battle/btl_char_move.c`, `btl_char_hit.c`, `btl_char_mgr.c` | ganchos `#ifdef PORT`: contagem dos frames e abertura da janela pelo auto |
-| `port/src/gs/net.c` | o auto online: corrige o pad do blank e refaz o frame com rollback |
+| `src/battle/btl_char_move.c`, `btl_char_hit.c`, `btl_char_mgr.c` | ganchos `#ifdef PORT`: contagem dos frames, abertura da janela pelo auto e o Auto Teleport no contato do agarre (`BtlHit_CheckRush`) |
+| `src/battle/btl_char_coll_b.c` | gancho `#ifdef PORT`: o Auto Teleport no volume de acerto do super (`BtlColl_TryDodge`) |
+| `port/src/gs/net.c` | o auto online: corrige o pad do blank e refaz o frame com rollback (Z-Counter e Teleport) |
 | `src/battle/btl_ai_mgr.c` | gancho `#ifdef PORT`: os botões do boneco e a reposição de vida e ki |
 
-Opções gravadas: `zc_auto`, `zc_overlay`, `zc_dummy`, `zc_period`, `zc_refill`.
+Opções gravadas: `zc_auto`, `zc_teleport`, `zc_overlay`, `zc_dummy`, `zc_period`, `zc_refill`.
 
 ## Versão sempre atualizada
 

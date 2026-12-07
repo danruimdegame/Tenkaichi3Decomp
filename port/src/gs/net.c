@@ -2420,6 +2420,28 @@ int Port_NetAutoPress(unsigned tick) {
     return 1;
 }
 
+/* Auto Teleport: como Port_NetAutoPress, mas põe Circle (guarda) no pad deste blank. O Circle recém-apertado abre a
+   janela da guarda (chr->unk107C) e BtlHit_CheckRush troca o agarre pelo passo vazio; o rollback refaz o frame nos
+   dois lados. O release no blank seguinte é um toque, não um segurar. */
+int Port_NetAutoTeleport(unsigned tick) {
+    unsigned char *p;
+
+    if (sMode <= 0 || sMe < 0 || sMe > 1 || sRollMax <= 0 || tick < sPub) {
+        return 0;
+    }
+    p = sIn[sMe][tick % RING];
+    p[1] = (unsigned char)(p[1] & ~0x20u); /* Circle: bit ativo é 0 */
+    if ((tick + 1) >= sPub) { /* o release só vale se o blank seguinte ainda não tiver saído */
+        p = sIn[sMe][(tick + 1) % RING];
+        p[1] = (unsigned char)(p[1] | 0x20u);
+    }
+    if (!sAutoPending || tick >= sAutoTick) {
+        sAutoTick = tick;
+        sAutoPending = 1;
+    }
+    return 1;
+}
+
 /*
  * Rollback. Each blank's state is saved before the blank reads its pads (Port_RollSave). The other player's pad
  * for a blank whose input has not arrived reads as their last known input, and what each blank was given is

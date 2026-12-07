@@ -19,6 +19,12 @@
  * os botões da IA do lado da CPU por um roteiro, e a vida e o ki infinitos (PortZc_Refill) escrevem nas barras: os
  * dois só valem fora do online. As
  * variáveis daqui não são estado do jogo (port/tools/make_state.py).
+ *
+ * O Auto Teleport (PortZc_Teleport, chamado em btl_char_hit.c/btl_char_coll_b.c) é o mesmo esquema: com R2 + R1
+ * segurados, no frame em que o golpe de agarre de um super encosta ele faz a guarda certeira. Offline marca a esquiva
+ * direto (flags de invulnerabilidade 0x42..0x46 e as flags 0x74/0x75, que viram o passo vazio no frame seguinte);
+ * online aperta Circle no pad desse blank (Port_NetAutoTeleport) e deixa o rollback refazer o frame, para o jogo
+ * abrir sozinho a janela da guarda (chr->unk107C). Como no Auto Z-Counter, sem rollback não atua online.
  */
 #include <stdint.h>
 #include <string.h>
@@ -28,6 +34,8 @@
 extern int gPortResim;              /* gs/state.c: frames sendo refeitos depois de um rollback */
 extern int Port_NetActive(void);    /* gs/net.c */
 extern int Port_NetMe(void);        /* gs/net.c: o lado deste jogador numa partida online, 0 ou 1 */
+extern unsigned Port_NetTick(void); /* gs/net.c: o blank que está sendo simulado */
+extern int Port_NetAutoTeleport(unsigned tick); /* gs/net.c: corrige o pad do blank (Circle apertado) */
 extern int Port_Setting(const char *name, int def); /* plat_settings.c */
 extern void Port_SettingSave(const char *name, int value);
 extern void Port_SettingsWrite(void);
@@ -36,7 +44,7 @@ extern void Port_SettingsWrite(void);
 #define FAR (-100000)
 
 /* As opções (aba Treino do F1). */
-static volatile int sLoaded, sAuto, sOverlay, sDummy, sPeriod, sRefill;
+static volatile int sLoaded, sAuto, sOverlay, sDummy, sPeriod, sRefill, sTeleport;
 
 static void load(void) {
     if (!sLoaded) {
@@ -45,6 +53,7 @@ static void load(void) {
         sDummy = Port_Setting("zc_dummy", 0);
         sPeriod = Port_Setting("zc_period", 45);
         sRefill = Port_Setting("zc_refill", 1);
+        sTeleport = Port_Setting("zc_teleport", 1);  /* ligado: só atua com R2 + R1 segurados */
         if (sPeriod < 10 || sPeriod > 240) {
             sPeriod = 45;
         }
@@ -57,12 +66,14 @@ int PortZc_Overlay(void) { load(); return sOverlay; }
 int PortZc_Dummy(void) { load(); return sDummy; }
 int PortZc_Period(void) { load(); return sPeriod; }
 int PortZc_RefillOn(void) { load(); return sRefill; }
+int PortZc_TeleportOn(void) { load(); return sTeleport; }
 
 void PortZc_SetAuto(int on) { load(); sAuto = on; Port_SettingSave("zc_auto", on); Port_SettingsWrite(); }
 void PortZc_SetOverlay(int on) { load(); sOverlay = on; Port_SettingSave("zc_overlay", on); Port_SettingsWrite(); }
 void PortZc_SetDummy(int mode) { load(); sDummy = mode; Port_SettingSave("zc_dummy", mode); Port_SettingsWrite(); }
 void PortZc_SetPeriod(int frames) { load(); sPeriod = frames; Port_SettingSave("zc_period", frames); }
 void PortZc_SetRefill(int on) { load(); sRefill = on; Port_SettingSave("zc_refill", on); Port_SettingsWrite(); }
+void PortZc_SetTeleport(int on) { load(); sTeleport = on; Port_SettingSave("zc_teleport", on); Port_SettingsWrite(); }
 
 /* ---- O avisador ---- */
 
@@ -79,6 +90,9 @@ static ZcSide sSide[2];
 static int sFrame;        /* frames da luta (BtlChars_UpdateCollision) */
 static int sCpu[2];       /* lado controlado pela CPU, visto neste frame */
 static PortZcView sView;  /* o que o painel lê (outra thread: um valor rasgado só dura um quadro) */
+static unsigned sTpTick;  /* último blank online em que o Auto Teleport já corrigiu o pad */
+static int sTpCounted;
+static int sTpFrame = -1; /* offline: frame da luta em que a esquiva já foi marcada */
 
 static int human_side(void) {
     if (Port_NetActive()) { /* online: o lado deste jogador (quem entra na partida é o lado 1) */
@@ -104,6 +118,45 @@ void PortZc_AutoPress(int d) {
     s->pressFrame = sFrame;   /* o PortZc_HitTest deste mesmo frame vê diff 0 */
     s->pressLocked = 0;
     sView.autos++;
+}
+
+/* ---- Auto Teleport (R2 + R1) ---- */
+
+/*
+ * O jeito do jogo de escapar de um agarre é a guarda no instante do golpe: apertar Circle abre a janela de defesa
+ * (chr->unk107C, 2..4 frames; BtlMove_UpdateDefenseTimers) e, em BtlHit_CheckRush, se a animação do defensor tem a
+ * flag 0xB1, o contato do rush/agarre vira esquiva: o atacante leva a flag 0x63 (erro) e o defensor 0x74/0x75, que
+ * o BtlAct_CheckForced transforma no passo vazio (ação 0x21/0x22) no frame seguinte. Vale contra os golpes de
+ * agarre (BtlSuper_IsThrow, reação 0x22), inclusive os que passam pela guarda (tf & 1), e não custa ki.
+ *
+ * Offline o mod marca a esquiva direto; online ele corrige o pad do blank pondo Circle apertado (Port_NetAutoTeleport)
+ * e o rollback refaz o frame nos dois lados. Sem R2 + R1 segurados, nada acontece.
+ */
+int PortZc_Teleport(int d, int isGrab, int r1r2) {
+    load();
+    if (!sTeleport || gPortResim || !isGrab || !r1r2 || d < 0 || d > 1 || d != human_side()) {
+        return 0;
+    }
+    if (Port_NetActive()) {
+        unsigned tick = Port_NetTick();
+
+        if (sTpCounted && sTpTick == tick) {
+            return 2; /* outro gancho do mesmo frame (contato e volume de acerto): já corrigido */
+        }
+        if (!Port_NetAutoTeleport(tick)) {
+            return 0; /* sem rollback não há como corrigir um blank: como no Auto Z-Counter, não atua */
+        }
+        sTpTick = tick;
+        sTpCounted = 1;
+        sView.teleports++;
+        return 2;     /* o rollback refaz este frame com Circle apertado no pad */
+    }
+    if (sTpFrame == sFrame) {
+        return 1;     /* o mesmo frame já foi marcado pelo outro gancho */
+    }
+    sTpFrame = sFrame;
+    sView.teleports++;
+    return 1;         /* offline: o gancho marca a esquiva direto */
 }
 
 static void post(int d, int kind, int diff, int anim) {
@@ -246,7 +299,7 @@ void PortZc_View(PortZcView *out) {
 }
 
 void PortZc_ResetStats(void) {
-    sView.tries = sView.hits = sView.streak = sView.best = sView.counters = sView.autos = 0;
+    sView.tries = sView.hits = sView.streak = sView.best = sView.counters = sView.autos = sView.teleports = 0;
     sView.kind = ZC_NONE;
     sView.seq++;
 }
@@ -337,6 +390,8 @@ void PortZc_BattleStart(void) {
     reset_side(&sSide[0]);
     reset_side(&sSide[1]);
     memset(sDum, 0, sizeof(sDum));
+    sTpFrame = -1;
+    sTpCounted = 0;
     sView.kind = ZC_NONE;
     sView.lockout = 0;
     sView.seq++;
