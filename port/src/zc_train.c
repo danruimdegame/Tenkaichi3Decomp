@@ -20,11 +20,11 @@
  * dois só valem fora do online. As
  * variáveis daqui não são estado do jogo (port/tools/make_state.py).
  *
- * O Auto Teleport (PortZc_Teleport, chamado em btl_char_hit.c/btl_char_coll_b.c) é o mesmo esquema: com R2 + R1
- * segurados, no frame em que o golpe de agarre de um super encosta ele faz a guarda certeira. Offline marca a esquiva
- * direto (flags de invulnerabilidade 0x42..0x46 e as flags 0x74/0x75, que viram o passo vazio no frame seguinte);
- * online aperta Circle no pad desse blank (Port_NetAutoTeleport) e deixa o rollback refazer o frame, para o jogo
- * abrir sozinho a janela da guarda (chr->unk107C). Como no Auto Z-Counter, sem rollback não atua online.
+ * O Auto Teleport / defesa (PortZc_Defend, chamado em btl_char_hit.c/btl_char_coll_b.c) é o mesmo esquema: com
+ * R2 + R1 segurados, no frame em que qualquer golpe encosta ele faz a guarda certeira. Offline marca a esquiva direto
+ * (flags de invulnerabilidade 0x42..0x46 e as flags 0x74/0x75, que viram o passo vazio no frame seguinte); online
+ * aperta Circle no pad desse blank (Port_NetAutoTeleport) e deixa o rollback refazer o frame, para o jogo abrir
+ * sozinho a janela da guarda (chr->unk107C). Como no Auto Z-Counter, sem rollback não atua online.
  */
 #include <stdint.h>
 #include <string.h>
@@ -120,21 +120,21 @@ void PortZc_AutoPress(int d) {
     sView.autos++;
 }
 
-/* ---- Auto Teleport (R2 + R1) ---- */
+/* ---- Auto Teleport / defesa (R2 + R1) ---- */
 
 /*
- * O jeito do jogo de escapar de um agarre é a guarda no instante do golpe: apertar Circle abre a janela de defesa
- * (chr->unk107C, 2..4 frames; BtlMove_UpdateDefenseTimers) e, em BtlHit_CheckRush, se a animação do defensor tem a
- * flag 0xB1, o contato do rush/agarre vira esquiva: o atacante leva a flag 0x63 (erro) e o defensor 0x74/0x75, que
- * o BtlAct_CheckForced transforma no passo vazio (ação 0x21/0x22) no frame seguinte. Vale contra os golpes de
- * agarre (BtlSuper_IsThrow, reação 0x22), inclusive os que passam pela guarda (tf & 1), e não custa ki.
+ * A guarda no instante do golpe: apertar Circle abre a janela de defesa (chr->unk107C, 2..4 frames;
+ * BtlMove_UpdateDefenseTimers). Em BtlHit_CheckRush, se a animação do defensor tem a flag 0xB1, o contato do
+ * rush/agarre vira esquiva: o atacante leva a flag 0x63 (erro) e o defensor 0x74/0x75, que o BtlAct_CheckForced
+ * transforma no passo vazio (ação 0x21/0x22) no frame seguinte. Nos golpes comuns e blasts o Circle vira a guarda
+ * normal do frame (defende de frente), e offline o mod marca as flags de invulnerabilidade para tudo passar batido.
  *
  * Offline o mod marca a esquiva direto; online ele corrige o pad do blank pondo Circle apertado (Port_NetAutoTeleport)
  * e o rollback refaz o frame nos dois lados. Sem R2 + R1 segurados, nada acontece.
  */
-int PortZc_Teleport(int d, int isGrab, int r1r2) {
+int PortZc_Defend(int d, int r1r2) {
     load();
-    if (!sTeleport || gPortResim || !isGrab || !r1r2 || d < 0 || d > 1 || d != human_side()) {
+    if (!sTeleport || gPortResim || !r1r2 || d < 0 || d > 1 || d != human_side()) {
         return 0;
     }
     if (Port_NetActive()) {

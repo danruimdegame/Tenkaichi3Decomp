@@ -73,8 +73,6 @@ extern s32 BtlAnim_GetId(HitChr *chr);                           /* fighter + 0x
 extern u32 BtlAnim_GetFlags(s32 id);                             /* roster table 0, 0 when out of range */
 extern s32 BtlAct_GetCurrent(HitChr *chr);
 extern s32 BtlAct_GetCurrentClass(HitChr *chr);
-extern s32 BtlAct_IsTechniqueId(s32 id);
-extern s32 BtlSuper_IsThrow(HitChr *chr, s32 slot);
 #ifdef PORT
 extern Pad *BtlChar_GetPad(HitChr *chr);
 #endif
@@ -363,6 +361,28 @@ s32 BtlHit_CheckGrab(HitChr *a, HitChr *b) {
     HitGauge *g;
     s32 is800;
 
+#ifdef PORT
+    {
+        /* port/src/zc_train.c: Auto Teleport / defesa (R2 + R1). Um agarre de proximidade (atacante com 0x4C/0x4D)
+           também entra: offline marca a esquiva direto (o teste de 0x42 logo abaixo devolve 0); online corrige o
+           pad com Circle e o rollback refaz o frame. */
+        extern int PortZc_Defend(s32 d, s32 r1r2);
+        if (BtlChar_TestFlag(a, 0x4C) || BtlChar_TestFlag(a, 0x4D)) {
+            s32 r1r2 = (BtlChar_GetPad(b)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
+            if (PortZc_Defend(b->player, r1r2) == 1) {
+                BtlChar_SetFlag(b, 0x42);
+                BtlChar_SetFlag(b, 0x43);
+                BtlChar_SetFlag(b, 0x44);
+                BtlChar_SetFlag(b, 0x45);
+                BtlChar_SetFlag(b, 0x46);
+                BtlChar_SetFlag(b, BtlChar_FrameMod(2) ? 0x74 : 0x75);
+                if (BtlMember_HasAbility(b, 0x22)) {
+                    BtlMember_AddBlast(b, 100000);
+                }
+            }
+        }
+    }
+#endif
     if (BtlChar_TestFlag(b, 0x42)) {
         return 0;
     }
@@ -915,14 +935,12 @@ s32 BtlHit_CheckRush(void) {
         tf = BtlSuper_GetFlags(a, tech);
 #ifdef PORT
         {
-            /* port/src/zc_train.c: Auto Teleport (R2 + R1). O golpe de agarre de um super é o contato de uma
-               técnica cuja reação é 0x22; no frame em que ele encosta, marca a guarda certeira: as flags de
-               invulnerabilidade e a esquiva 0x74/0x75 (o passo vazio que o BtlAct_CheckForced pede no frame
-               seguinte), como o jogo faz na janela da guarda (chr->unk107C). */
-            extern int PortZc_Teleport(s32 d, s32 isGrab, s32 r1r2);
-            s32 grab = tech >= 2 && tech <= 4 && BtlAct_IsTechniqueId(BtlAct_GetCurrent(a)) && BtlSuper_IsThrow(a, tech);
+            /* port/src/zc_train.c: Auto Teleport / defesa (R2 + R1). Qualquer contato de rush (golpe comum, rush
+               super ou agarre) no frame em que encosta: offline marca as flags de invulnerabilidade e a esquiva
+               0x74/0x75 (o passo vazio do frame seguinte); online corrige o pad com Circle e o rollback refaz. */
+            extern int PortZc_Defend(s32 d, s32 r1r2);
             s32 r1r2 = (BtlChar_GetPad(b)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-            if (PortZc_Teleport(b->player, grab, r1r2) == 1) {
+            if (PortZc_Defend(b->player, r1r2) == 1) {
                 BtlChar_SetFlag(b, 0x42);
                 BtlChar_SetFlag(b, 0x43);
                 BtlChar_SetFlag(b, 0x44);
@@ -1089,10 +1107,13 @@ void BtlHit_TestHit(HitChr *chr) {
 #ifdef PORT
             {
                 /* port/src/zc_train.c: o frame em que o Z-Counter teria de ser apertado. Com o auto ligado,
-                   offline a janela abre aqui; online o pad deste lado é corrigido e o frame é refeito. */
+                   offline a janela abre aqui; online o pad deste lado é corrigido e o frame é refeito.
+                   Sem o counter valer (auto desligado ou animação sem a flag 0x31), o Auto Teleport / defesa
+                   (R2 + R1) assume: offline marca a esquiva, online corrige o pad com Circle. */
                 extern void PortZc_HitTest(s32 d, s32 firstHit, s32 anim);
                 extern int PortZc_AutoAllowed(s32 d, s32 firstHit, s32 anim);
                 extern void PortZc_AutoPress(s32 d);
+                extern int PortZc_Defend(s32 d, s32 r1r2);
                 extern int Port_NetActive(void);
                 extern int Port_NetAutoPress(unsigned tick);
                 extern unsigned Port_NetTick(void);
@@ -1106,6 +1127,19 @@ void BtlHit_TestHit(HitChr *chr) {
                     } else {
                         PortZc_AutoPress(oppIdx);
                         opp->unk1070 = 1;   /* a janela (+0x1070) vale neste frame */
+                    }
+                } else {
+                    s32 r1r2 = (BtlChar_GetPad(opp)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
+                    if (PortZc_Defend(oppIdx, r1r2) == 1) {
+                        BtlChar_SetFlag(opp, 0x42);
+                        BtlChar_SetFlag(opp, 0x43);
+                        BtlChar_SetFlag(opp, 0x44);
+                        BtlChar_SetFlag(opp, 0x45);
+                        BtlChar_SetFlag(opp, 0x46);
+                        BtlChar_SetFlag(opp, BtlChar_FrameMod(2) ? 0x74 : 0x75);
+                        if (BtlMember_HasAbility(opp, 0x22)) {
+                            BtlMember_AddBlast(opp, 100000);
+                        }
                     }
                 }
                 PortZc_HitTest(oppIdx, firstHit, anim);

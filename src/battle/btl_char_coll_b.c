@@ -78,7 +78,6 @@ extern s32 BtlAct_GetCurrentClass(BtlCollChr *chr);            /* class number o
 #ifdef PORT
 extern Pad *BtlChar_GetPad(BtlCollChr *chr);
 #endif
-extern s32 BtlSuper_IsThrow(BtlCollChr *chr, s32 slot);
 extern s32 BtlAct_TestPoweredSkill(BtlCollChr *chr, s32 mask);
 extern f32 BtlCharApi_GetHeight(s32 objId);
 extern void BtlCharApi_GetNodePos(s32 objId, s32 node, Vec4 *out); /* world position of a model node */
@@ -1110,29 +1109,20 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
     }
 #ifdef PORT
     {
-        /* port/src/zc_train.c: Auto Teleport (R2 + R1). Um volume de acerto de super (slot 2..4) cuja técnica é
-           de agarre (reação 0x22) é dodado no frame do contato, como no BtlHit_CheckRush: flags de invulnerabilidade
-           e a esquiva 0x74/0x75 (o passo vazio do frame seguinte). */
-        extern int PortZc_Teleport(s32 d, s32 isGrab, s32 r1r2);
-        if (hit->type != BTL_HIT_BLAST && hit->owner != NULL && hit->owner->slot >= 2 && hit->owner->slot <= 4) {
-            s32 grab = 0;
-            s32 r1r2;
-
-            atk = BtlChar_Get(hit->owner->side);
-            if (atk != NULL) {
-                grab = BtlSuper_IsThrow(atk, hit->owner->slot);
-            }
-            r1r2 = (BtlChar_GetPad(chr)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-            if (PortZc_Teleport(chr->side, grab, r1r2) == 1) {
-                BtlChar_SetFlag(chr, 0x42);
-                BtlChar_SetFlag(chr, 0x43);
-                BtlChar_SetFlag(chr, 0x44);
-                BtlChar_SetFlag(chr, 0x45);
-                BtlChar_SetFlag(chr, 0x46);
-                BtlChar_SetFlag(chr, BtlChar_FrameMod(2) ? 0x74 : 0x75);
-                if (BtlMember_HasAbility(chr, 0x22)) { /* o mesmo bônus da esquiva normal do jogo */
-                    BtlMember_AddBlast(chr, 100000);
-                }
+        /* port/src/zc_train.c: Auto Teleport / defesa (R2 + R1). Qualquer golpe de volume de acerto (blast, super
+           de golpe ou de rush, agarre) no frame do contato: offline marca invulnerabilidade e a esquiva 0x74/0x75;
+           online corrige o pad com Circle e o rollback refaz o frame. */
+        extern int PortZc_Defend(s32 d, s32 r1r2);
+        s32 r1r2 = (BtlChar_GetPad(chr)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
+        if (PortZc_Defend(chr->side, r1r2) == 1) {
+            BtlChar_SetFlag(chr, 0x42);
+            BtlChar_SetFlag(chr, 0x43);
+            BtlChar_SetFlag(chr, 0x44);
+            BtlChar_SetFlag(chr, 0x45);
+            BtlChar_SetFlag(chr, 0x46);
+            BtlChar_SetFlag(chr, BtlChar_FrameMod(2) ? 0x74 : 0x75);
+            if (BtlMember_HasAbility(chr, 0x22)) { /* o mesmo bônus da esquiva normal do jogo */
+                BtlMember_AddBlast(chr, 100000);
             }
         }
     }

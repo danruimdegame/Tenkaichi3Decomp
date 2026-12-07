@@ -38,7 +38,7 @@ typedef struct {
     int lockout;   /* frames de trava que faltam, 0 = livre */
     int tries, hits, streak, best, counters;
     int autos;     /* counters disparados pelo auto (Cima + Quadrado automático) */
-    int teleports; /* esquivas automáticas de agarramento (R2 + R1 segurados) */
+    int teleports; /* defesas automáticas com R2 + R1 segurados (esquiva/guarda no frame do golpe) */
 } PortZcView;
 
 void PortZc_View(PortZcView *out);
@@ -50,12 +50,12 @@ int PortZc_AutoAllowed(int d, int firstHit, int anim);  /* decide se este primei
 void PortZc_AutoPress(int d);                           /* registra o aperto sintético no frame do hit */
 
 /*
- * Auto Teleport (R2 + R1 segurados): no frame em que o golpe de agarre de um super (técnica com reação de agarre,
- * BtlSuper_IsThrow) encosta, faz a guarda certeira, que o jogo troca pelo passo vazio (afterimage). `isGrab` e
- * `r1r2` são calculados pelo gancho da luta. Devolve 0 = nada, 1 = offline (o gancho marca a esquiva direto: flags
- * 0x42..0x46 e 0x74/0x75), 2 = online (o pad deste blank foi corrigido com Circle e o rollback refaz o frame).
+ * Auto Teleport / defesa (R2 + R1 segurados): no frame em que qualquer golpe encosta, faz a guarda certeira, que o
+ * jogo troca pelo passo vazio (afterimage) nos rushes e agarres e usa como guarda nos golpes e blasts. `r1r2` é
+ * calculado pelo gancho da luta. Devolve 0 = nada, 1 = offline (o gancho marca a esquiva direto: flags 0x42..0x46 e
+ * 0x74/0x75), 2 = online (o pad deste blank foi corrigido com Circle e o rollback refaz o frame).
  */
-int PortZc_Teleport(int d, int isGrab, int r1r2);
+int PortZc_Defend(int d, int r1r2);
 
 int PortZc_TeleportOn(void);
 void PortZc_SetTeleport(int on);

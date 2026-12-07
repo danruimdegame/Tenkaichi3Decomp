@@ -159,14 +159,14 @@ void ZcTrain_Tab(float scale) {
         ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "Auto ligado: o counter sai sozinho no frame certo.");
     }
     bool autotp = PortZc_TeleportOn() != 0;
-    if (ImGui::Checkbox("Auto Teleport (R2 + R1 segurados)", &autotp)) {
+    if (ImGui::Checkbox("Auto Teleport / defesa (R2 + R1 segurados)", &autotp)) {
         PortZc_SetTeleport(autotp ? 1 : 0);
     }
-    ImGui::SetItemTooltip("Enquanto R2 e R1 estiverem segurados, no frame em que um super de agarramento encosta o lutador\n"
-                          "faz sozinho a guarda certeira: o jogo troca o agarre pelo passo vazio (afterimage), ele fica\n"
-                          "invulneravel e escapa do agarre. Nao custa ki e vale de qualquer posicao, parado ou andando.\n"
-                          "Vale no online se a conexao tiver rollback (o pad e enviado aos dois lados).\n"
-                          "Cada esquiva aparece como 'tp N' nos numeros da sessao.");
+    ImGui::SetItemTooltip("Enquanto R2 e R1 estiverem segurados, no frame exato em que qualquer golpe encosta o lutador\n"
+                          "se defende sozinho: rushes e agarres viram o passo vazio (afterimage, invulneravel), e golpes\n"
+                          "e ki blasts sao guardados. Offline esquiva tudo; online depende do rollback (o pad e enviado\n"
+                          "aos dois lados) e defende conforme o tipo do golpe. Vale de qualquer posicao.\n"
+                          "Cada defesa aparece como 'tp N' nos numeros da sessao.");
     if (autotp) {
         ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "Auto Teleport ligado: segure R2 + R1 durante a luta.");
     }
