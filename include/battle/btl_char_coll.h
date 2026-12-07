@@ -187,7 +187,9 @@ typedef struct BtlCollChr {
     /* 0x106C */ s32 unk106C;      /* > 0: dodge allowed without using a counter; zeroed by a rush hit */
     /* 0x1070 */ s32 unk1070;
     /* 0x1074 */ s32 unk1074;
-    /* 0x1078 */ u8 unk1078[0x1288 - 0x1078];
+    /* 0x1078 */ u8 unk1078[0x107C - 0x1078];
+    /* 0x107C */ s32 unk107C;      /* > 0: guard parry window (same field as HitChr.unk107C) */
+    /* 0x1080 */ u8 unk1080[0x1288 - 0x1080];
     /* 0x1288 */ u64 actBits;      /* classes of the actions started this frame (BtlColl_AddActionBit) */
     /* 0x1290 */ s32 unk1290;
     /* 0x1294 */ s32 unk1294;
