@@ -24,7 +24,10 @@
  * R2 + R1 segurados, no frame em que qualquer golpe encosta ele faz a guarda certeira. Offline marca a esquiva direto
  * (flags de invulnerabilidade 0x42..0x46 e as flags 0x74/0x75, que viram o passo vazio no frame seguinte); online
  * aperta Circle no pad desse blank (Port_NetAutoTeleport) e deixa o rollback refazer o frame, para o jogo abrir
- * sozinho a janela da guarda (chr->unk107C). Como no Auto Z-Counter, sem rollback não atua online.
+ * sozinho a janela da guarda (chr->unk107C). Como no Auto Z-Counter, sem rollback não atua online. Online a janela da
+ * guarda exige lock-on (flag 5) e fica ~34 frames em recarga a cada aperto de guarda; sem isso o gancho não corrige o
+ * pad (apertar Circle ali só fecharia a janela). A janela do Auto Z-Counter não pede lock-on, por isso ele parece mais
+ * confiável online.
  */
 #include <stdint.h>
 #include <string.h>
@@ -131,8 +134,14 @@ void PortZc_AutoPress(int d) {
  *
  * Offline o mod marca a esquiva direto; online ele corrige o pad do blank pondo Circle apertado (Port_NetAutoTeleport)
  * e o rollback refaz o frame nos dois lados. Sem R2 + R1 segurados, nada acontece.
+ *
+ * Online a guarda depende do jogo: BtlMove_UpdateDefenseTimers só abre a janela (chr->unk107C) com lock-on
+ * (BtlChar_TestFlag(chr, 5)) e fora da recarga de ~34 frames que começa a cada aperto de guarda. Por isso o gancho
+ * passa `guardReady` e, quando a janela não pode abrir, o mod nem corrige o pad: apertar Circle ali fecharia a janela
+ * (-1) em vez de abrir. O Auto Z-Counter não tem essa exigência (a janela dele não pede lock-on), por isso parece
+ * mais confiável online.
  */
-int PortZc_Defend(int d, int r1r2) {
+int PortZc_Defend(int d, int r1r2, int guardReady) {
     load();
     if (!sTeleport || gPortResim || !r1r2 || d < 0 || d > 1 || d != human_side()) {
         return 0;
@@ -142,6 +151,12 @@ int PortZc_Defend(int d, int r1r2) {
 
         if (sTpCounted && sTpTick == tick) {
             return 2; /* outro gancho do mesmo frame (contato e volume de acerto): já corrigido */
+        }
+        if (!guardReady) {
+            return 0; /* sem lock-on ou janela da guarda em recarga: o Circle não abriria a esquiva */
+        }
+        if (sTpCounted && tick >= sTpTick && tick - sTpTick < 4) {
+            return 2; /* o rollback do primeiro aperto ainda vai refazer este frame */
         }
         if (!Port_NetAutoTeleport(tick)) {
             return 0; /* sem rollback não há como corrigir um blank: como no Auto Z-Counter, não atua */

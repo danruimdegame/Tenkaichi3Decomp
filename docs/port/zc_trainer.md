@@ -31,7 +31,11 @@ Um mod de treino para o Z-Counter (Cima + Quadrado). Fica na janela do F1, aba *
   invulnerabilidade (flags 0x42..0x46); nos golpes comuns e ki blasts o Circle vira a guarda daquele frame. Offline o
   mod marca a esquiva direto e ela vale contra tudo; online ele corrige o pad do frame com **Circle apertado** e o
   rollback refaz o frame nos dois lados (esquiva rushes/agarres e guarda golpes/blasts, que é o máximo que o jogo
-  aceita só com pad). Sem rollback, não atua online. Conta como `tp N` nos números da sessão. A opção `zc_teleport`
+  aceita só com pad). Sem rollback, não atua online. No online a janela da guarda (`chr->unk107C`,
+  `BtlMove_UpdateDefenseTimers`) só abre com **lock-on** (flag 5) e fica cerca de 34 frames em recarga depois de cada
+  aperto de guarda; por isso o Auto Teleport online só esquiva quando você está travado no adversário e a janela está
+  livre (o mod nem aperta Circle fora disso, para não gastar a recarga). A janela do Auto Z-Counter não exige lock-on,
+  então ele tende a parecer mais confiável online. Conta como `tp N` nos números da sessão. A opção `zc_teleport`
   (ligada por default) desliga o recurso.
 - **Boneco de treino**: troca os botões da IA do lado da CPU por um roteiro: golpe único em ritmo fixo, rush combo
   em loop, golpe único com intervalo aleatório, parado, ou só defende. Longe do adversário ele vai até você (dash).
