@@ -53,11 +53,12 @@ void PortZc_AutoPress(int d);                           /* registra o aperto sin
  * Auto Teleport / defesa (R2 + R1 segurados): no frame em que qualquer golpe encosta, faz a guarda certeira, que o
  * jogo troca pelo passo vazio (afterimage) nos rushes e agarres e usa como guarda nos golpes e blasts. `r1r2` é
  * calculado pelo gancho da luta. `guardReady` diz se online a janela da guarda pode abrir agora (o jogo exige
- * lock-on e a janela fora da recarga): sem isso apertar Circle não esquivaria e só gastaria a recarga. Devolve 0 =
- * nada, 1 = offline (o gancho marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad deste blank
- * foi corrigido com Circle e o rollback refaz o frame).
+ * lock-on e a janela fora da recarga): sem isso apertar Circle não esquivaria e só gastaria a recarga. `blast` pede
+ * Circle + direção (guarda + lado), que apara ki blasts como o Destructo Disc. Devolve 0 = nada, 1 = offline (o gancho
+ * marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad deste blank foi corrigido e o rollback refaz
+ * o frame).
  */
-int PortZc_Defend(int d, int r1r2, int guardReady);
+int PortZc_Defend(int d, int r1r2, int guardReady, int blast);
 
 int PortZc_TeleportOn(void);
 void PortZc_SetTeleport(int on);

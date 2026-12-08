@@ -38,7 +38,7 @@ extern int gPortResim;              /* gs/state.c: frames sendo refeitos depois 
 extern int Port_NetActive(void);    /* gs/net.c */
 extern int Port_NetMe(void);        /* gs/net.c: o lado deste jogador numa partida online, 0 ou 1 */
 extern unsigned Port_NetTick(void); /* gs/net.c: o blank que está sendo simulado */
-extern int Port_NetAutoTeleport(unsigned tick); /* gs/net.c: corrige o pad do blank (Circle apertado) */
+extern int Port_NetAutoTeleport(unsigned tick, int side); /* gs/net.c: corrige o pad do blank (Circle, ou Circle + direção) */
 extern int Port_Setting(const char *name, int def); /* plat_settings.c */
 extern void Port_SettingSave(const char *name, int value);
 extern void Port_SettingsWrite(void);
@@ -133,15 +133,17 @@ void PortZc_AutoPress(int d) {
  * normal do frame (defende de frente), e offline o mod marca as flags de invulnerabilidade para tudo passar batido.
  *
  * Offline o mod marca a esquiva direto; online ele corrige o pad do blank pondo Circle apertado (Port_NetAutoTeleport)
- * e o rollback refaz o frame nos dois lados. Sem R2 + R1 segurados, nada acontece.
+ * e o rollback refaz o frame nos dois lados. Sem R2 + R1 segurados, nada acontece. Para ki blasts (`blast`) o pad
+ * leva Circle + Esquerda: "guarda + direção" abre a janela de aparar (chr->unk1074) e o BtlColl_TryDeflect perfeito,
+ * que é como o jogo apara um Destructo Disc.
  *
  * Online a guarda depende do jogo: BtlMove_UpdateDefenseTimers só abre a janela (chr->unk107C) com lock-on
  * (BtlChar_TestFlag(chr, 5)) e fora da recarga de ~34 frames que começa a cada aperto de guarda. Por isso o gancho
  * passa `guardReady` e, quando a janela não pode abrir, o mod nem corrige o pad: apertar Circle ali fecharia a janela
  * (-1) em vez de abrir. O Auto Z-Counter não tem essa exigência (a janela dele não pede lock-on), por isso parece
- * mais confiável online.
+ * mais confiável online. Em ki blasts o `guardReady` é só estar livre: a janela do aparo (unk1074) não pede lock-on.
  */
-int PortZc_Defend(int d, int r1r2, int guardReady) {
+int PortZc_Defend(int d, int r1r2, int guardReady, int blast) {
     load();
     if (!sTeleport || gPortResim || !r1r2 || d < 0 || d > 1 || d != human_side()) {
         return 0;
@@ -158,7 +160,7 @@ int PortZc_Defend(int d, int r1r2, int guardReady) {
         if (sTpCounted && tick >= sTpTick && tick - sTpTick < 4) {
             return 2; /* o rollback do primeiro aperto ainda vai refazer este frame */
         }
-        if (!Port_NetAutoTeleport(tick)) {
+        if (!Port_NetAutoTeleport(tick, blast)) {
             return 0; /* sem rollback não há como corrigir um blank: como no Auto Z-Counter, não atua */
         }
         sTpTick = tick;

@@ -164,10 +164,11 @@ void ZcTrain_Tab(float scale) {
     }
     ImGui::SetItemTooltip("Enquanto R2 e R1 estiverem segurados, no frame exato em que qualquer golpe encosta o lutador\n"
                           "se defende sozinho: rushes e agarres viram o passo vazio (afterimage, invulneravel), e golpes\n"
-                          "e ki blasts sao guardados. Offline esquiva tudo; online depende do rollback (o pad e enviado\n"
-                          "aos dois lados). No online a guarda do jogo so abre com lock-on no adversario e fora da recarga\n"
-                          "de ~34 frames depois de cada aperto de guarda, por isso ele esquiva as vezes (o Auto Z-Counter\n"
-                          "nao tem essa exigencia). Vale de qualquer posicao.\n"
+                          "e ki blasts sao guardados. Ki blasts (ex.: Destructo Disc) levam guarda + direcao no pad, que o\n"
+                          "jogo troca pelo aparo (deflect) quando a janela esta livre. Offline esquiva tudo; online depende\n"
+                          "do rollback (o pad e enviado aos dois lados). No online a guarda de rush/agarre so abre com\n"
+                          "lock-on no adversario e fora da recarga de ~34 frames depois de cada aperto de guarda, por isso\n"
+                          "ela esquiva as vezes (o Auto Z-Counter nao tem essa exigencia). Vale de qualquer posicao.\n"
                           "Cada defesa aparece como 'tp N' nos numeros da sessao.");
     if (autotp) {
         ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "Auto Teleport ligado: segure R2 + R1 durante a luta.");

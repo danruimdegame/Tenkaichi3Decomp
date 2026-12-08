@@ -1111,11 +1111,13 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
     {
         /* port/src/zc_train.c: Auto Teleport / defesa (R2 + R1). Qualquer golpe de volume de acerto (blast, super
            de golpe ou de rush, agarre) no frame do contato: offline marca invulnerabilidade e a esquiva 0x74/0x75;
-           online corrige o pad com Circle e o rollback refaz o frame. */
-        extern int PortZc_Defend(s32 d, s32 r1r2, s32 guardReady);
+           online corrige o pad e o rollback refaz o frame. Ki blast leva Circle + direção (guarda + lado), que apara
+           (BtlColl_TryDeflect) um Destructo Disc; o resto leva só Circle. */
+        extern int PortZc_Defend(s32 d, s32 r1r2, s32 guardReady, s32 blast);
         s32 r1r2 = (BtlChar_GetPad(chr)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-        s32 ready = BtlChar_IsFree(chr) && BtlChar_TestFlag(chr, 5) && chr->unk107C <= -30; /* online: só com lock-on e a janela livre */
-        if (PortZc_Defend(chr->side, r1r2, ready) == 1) {
+        s32 blast = hit->type == BTL_HIT_BLAST;
+        s32 ready = BtlChar_IsFree(chr) && (blast || (BtlChar_TestFlag(chr, 5) && chr->unk107C <= -30));
+        if (PortZc_Defend(chr->side, r1r2, ready, blast) == 1) {
             BtlChar_SetFlag(chr, 0x42);
             BtlChar_SetFlag(chr, 0x43);
             BtlChar_SetFlag(chr, 0x44);

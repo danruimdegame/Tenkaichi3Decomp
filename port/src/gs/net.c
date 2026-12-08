@@ -2422,8 +2422,10 @@ int Port_NetAutoPress(unsigned tick) {
 
 /* Auto Teleport: como Port_NetAutoPress, mas põe Circle (guarda) no pad deste blank. O Circle recém-apertado abre a
    janela da guarda (chr->unk107C) e BtlHit_CheckRush troca o agarre pelo passo vazio; o rollback refaz o frame nos
-   dois lados. O release no blank seguinte é um toque, não um segurar. */
-int Port_NetAutoTeleport(unsigned tick) {
+   dois lados. Com `side` também aperta Esquerda junto: o jogo lê "guarda + direção" (BTLC_GUARD_SIDE), o que abre a
+   janela de aparar ki blasts (chr->unk1074) e faz o BtlColl_TryDeflect perfeito (Destructo Disc etc.). O release no
+   blank seguinte é um toque, não um segurar. */
+int Port_NetAutoTeleport(unsigned tick, int side) {
     unsigned char *p;
 
     if (sMode <= 0 || sMe < 0 || sMe > 1 || sRollMax <= 0 || tick < sPub) {
@@ -2431,9 +2433,15 @@ int Port_NetAutoTeleport(unsigned tick) {
     }
     p = sIn[sMe][tick % RING];
     p[1] = (unsigned char)(p[1] & ~0x20u); /* Circle: bit ativo é 0 */
+    if (side) {
+        p[0] = (unsigned char)(p[0] & ~0x80u); /* Esquerda: bit ativo é 0 (guarda + direção = aparar) */
+    }
     if ((tick + 1) >= sPub) { /* o release só vale se o blank seguinte ainda não tiver saído */
         p = sIn[sMe][(tick + 1) % RING];
         p[1] = (unsigned char)(p[1] | 0x20u);
+        if (side) {
+            p[0] = (unsigned char)(p[0] | 0x80u);
+        }
     }
     if (!sAutoPending || tick >= sAutoTick) {
         sAutoTick = tick;
