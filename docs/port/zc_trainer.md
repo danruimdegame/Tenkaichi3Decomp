@@ -25,23 +25,23 @@ Um mod de treino para o Z-Counter (Cima + Quadrado). Fica na janela do F1, aba *
   que este lado já enviou e refaz o frame com rollback, para o outro jogador ver o mesmo counter (sem rollback na
   conexão, o auto não atua online). Só a contagem do painel ignora os frames refeitos.
 - **Auto Teleport / defesa**: com **R2 + R1 segurados**, no frame exato em que **qualquer golpe** encosta o lutador
-  se defende sozinho. A guarda no instante do golpe abre a janela de defesa (`chr->unk107C`,
-  `BtlMove_UpdateDefenseTimers`): em `BtlHit_CheckRush` o contato de rush/agarre vira esquiva — o atacante leva a
-  flag 0x63 (erro) e o defensor 0x74/0x75, que viram o passo vazio (afterimage) no frame seguinte, com
-  invulnerabilidade (flags 0x42..0x46); nos golpes comuns e ki blasts o Circle vira a guarda daquele frame. Offline o
-  mod marca a esquiva direto e ela vale contra tudo; online ele corrige o pad do frame com **Circle apertado** e o
-  rollback refaz o frame nos dois lados (esquiva rushes/agarres e guarda golpes/blasts, que é o máximo que o jogo
-  aceita só com pad). Sem rollback, não atua online. Para **ki blasts** (ex.: Destructo Disc) o pad online leva
-  **Circle + direção**: o jogo lê "guarda + lado" e abre a janela de aparo (`chr->unk1074`), que o
-  `BtlColl_TryDeflect` usa para **aparar** o golpe (não depende do lock-on da janela de guarda). No online a janela
-  da guarda (`chr->unk107C`, `BtlMove_UpdateDefenseTimers`) só abre com **lock-on** (flag 5) e fica cerca de 34
-  frames em recarga depois de cada aperto de guarda; por isso o Auto Teleport online só esquiva rushes/agarres quando
-  você está travado no adversário e a janela está livre (o mod nem aperta Circle fora disso, para não gastar a
-  recarga). A janela do Auto Z-Counter não exige lock-on, então ele tende a parecer mais confiável online. Conta como
-  `tp N` nos números da sessão; com a opção ligada, o painel mostra também uma linha de estado da guarda
-  (`guarda pronta`, `recarga da guarda`, `sem lock-on`, `ocupado`), para ver na hora por que um golpe passou. O mod
-  ainda espera 35 blanks desde o último Circle que ele mesmo apertou: no último frame da recarga `unk107C` já marca
-  -30, mas apertar ali o fecharia (-1) em vez de abrir. A opção `zc_teleport` (ligada por default) desliga o recurso.
+  se defende sozinho. Funciona como o Auto Z-Counter: o mod põe **Circle apertado** no pad do frame do contato e deixa
+  o rollback refazer o frame, e é o próprio `BtlMove_UpdateDefenseTimers` que abre as janelas de defesa daquele frame —
+  `chr->unk1068` (esquiva do golpe comum em `BtlHit_CheckDodge`), `chr->unk106C` (esquiva livre de supers/blasts em
+  `BtlColl_TryDodge`), `chr->unk1078` (quebra-agarre) e `chr->unk107C` (aparo de rush/agarre em `BtlHit_CheckRush`).
+  São 2..4 frames de janela, mais larga que o 1 frame do Z-Counter, e não depende de **lock-on** nem de a janela já
+  estar "pronta": é o aperto em si que a abre no frame refeito. Vale também para golpes **pelas costas** (as rotas do
+  jogo usadas aqui não recusam ataque por trás; só a guarda normal de `BtlHit_CheckGuard` recusa, e ela não é o caminho
+  da esquiva). Quando a esquiva sai, a flag 0x12C reabre essas janelas nos frames seguintes, então dá para defender um
+  golpe atrás do outro.
+
+  Offline o mod marca a esquiva direto (flags de invulnerabilidade 0x42..0x46 e a esquiva 0x74/0x75, que vira o passo
+  vazio no frame seguinte) e ela vale contra tudo. Online, sem rollback ele não atua (como o Auto Z-Counter). Para
+  **ki blasts** (ex.: Destructo Disc) o pad online leva **Circle + direção**: o jogo lê "guarda + lado" e abre a janela
+  de aparo (`chr->unk1074`), que o `BtlColl_TryDeflect` usa para **aparar** o golpe. Conta como `tp N` nos números da
+  sessão; com a opção ligada, o painel mostra também uma linha de estado da janela do jogo (`guarda pronta`,
+  `recarga da guarda`, `sem lock-on`, `ocupado`) — é só informativo, porque o mod aperta Circle de qualquer jeito. A
+  opção `zc_teleport` (ligada por default) desliga o recurso.
 - **Boneco de treino**: troca os botões da IA do lado da CPU por um roteiro: golpe único em ritmo fixo, rush combo
   em loop, golpe único com intervalo aleatório, parado, ou só defende. Longe do adversário ele vai até você (dash).
 - **Vida e ki infinitos** enquanto o boneco está ligado.

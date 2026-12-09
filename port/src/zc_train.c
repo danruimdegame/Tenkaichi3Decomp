@@ -21,13 +21,12 @@
  * variáveis daqui não são estado do jogo (port/tools/make_state.py).
  *
  * O Auto Teleport / defesa (PortZc_Defend, chamado em btl_char_hit.c/btl_char_coll_b.c) é o mesmo esquema: com
- * R2 + R1 segurados, no frame em que qualquer golpe encosta ele faz a guarda certeira. Offline marca a esquiva direto
+ * R2 + R1 segurados, no frame em que qualquer golpe encosta ele aperta Circle. Offline marca a esquiva direto
  * (flags de invulnerabilidade 0x42..0x46 e as flags 0x74/0x75, que viram o passo vazio no frame seguinte); online
- * aperta Circle no pad desse blank (Port_NetAutoTeleport) e deixa o rollback refazer o frame, para o jogo abrir
- * sozinho a janela da guarda (chr->unk107C). Como no Auto Z-Counter, sem rollback não atua online. Online a janela da
- * guarda exige lock-on (flag 5) e fica ~34 frames em recarga a cada aperto de guarda; sem isso o gancho não corrige o
- * pad (apertar Circle ali só fecharia a janela). A janela do Auto Z-Counter não pede lock-on, por isso ele parece mais
- * confiável online.
+ * aperta Circle no pad desse blank (Port_NetAutoTeleport) e deixa o rollback refazer o frame, como o Auto Z-Counter
+ * faz com Cima + Quadrado. No frame refeito é o próprio BtlMove_UpdateDefenseTimers que abre as janelas de defesa
+ * (0x1068, 0x106C, 0x1078 e 0x107C) com o aperto, então não há exigência de lock-on nem de recarga: é o aperto que
+ * abre a janela, e ele vale também para golpes pelas costas. Sem rollback não atua online.
  */
 #include <stdint.h>
 #include <string.h>
@@ -126,25 +125,28 @@ void PortZc_AutoPress(int d) {
 /* ---- Auto Teleport / defesa (R2 + R1) ---- */
 
 /*
- * A guarda no instante do golpe: apertar Circle abre a janela de defesa (chr->unk107C, 2..4 frames;
- * BtlMove_UpdateDefenseTimers). Em BtlHit_CheckRush, se a animação do defensor tem a flag 0xB1, o contato do
- * rush/agarre vira esquiva: o atacante leva a flag 0x63 (erro) e o defensor 0x74/0x75, que o BtlAct_CheckForced
- * transforma no passo vazio (ação 0x21/0x22) no frame seguinte. Nos golpes comuns e blasts o Circle vira a guarda
- * normal do frame (defende de frente), e offline o mod marca as flags de invulnerabilidade para tudo passar batido.
+ * A guarda no instante do golpe, igual ao Auto Z-Counter: no frame em que o golpe encosta o mod aperta Circle no pad
+ * do blank e o rollback refaz o frame, para o próprio BtlMove_UpdateDefenseTimers abrir as janelas de defesa desse
+ * frame. Um Circle recém-apertado abre de uma vez chr->unk1068 (a esquiva dos golpes comuns em BtlHit_CheckDodge),
+ * chr->unk106C (a esquiva livre de BtlColl_TryDodge, supers/blasts), chr->unk1078 (o quebra-agarre) e chr->unk107C
+ * (o aparo de rush/agarre em BtlHit_CheckRush). São 2..4 frames de janela, mais larga que o 1 frame do Z-Counter. Se
+ * a esquiva sai, a flag 0x12C reabre as janelas de esquiva nos frames seguintes, então dá para defender um golpe atrás
+ * do outro enquanto o R2 + R1 estiver segurado.
+ *
+ * Em BtlHit_CheckRush, com a animação do defensor tendo a flag 0xB1, o contato do rush/agarre vira esquiva: o
+ * atacante leva a flag 0x63 (erro) e o defensor 0x74/0x75, que o BtlAct_CheckForced transforma no passo vazio (ação
+ * 0x21/0x22) no frame seguinte. O mod não olha de que lado vem o golpe: as rotas do jogo que ele usa não recusam
+ * ataque pelas costas (só a guarda normal de BtlHit_CheckGuard recusa, e ela nem é o caminho da esquiva).
  *
  * Offline o mod marca a esquiva direto; online ele corrige o pad do blank pondo Circle apertado (Port_NetAutoTeleport)
- * e o rollback refaz o frame nos dois lados. Sem R2 + R1 segurados, nada acontece. Para ki blasts (`blast`) o pad
- * leva Circle + Esquerda: "guarda + direção" abre a janela de aparar (chr->unk1074) e o BtlColl_TryDeflect perfeito,
- * que é como o jogo apara um Destructo Disc.
- *
- * Online a guarda depende do jogo: BtlMove_UpdateDefenseTimers só abre a janela (chr->unk107C) com lock-on
- * (BtlChar_TestFlag(chr, 5)) e fora da recarga de ~34 frames que começa a cada aperto de guarda. Por isso o gancho
- * passa `guardReady` e, quando a janela não pode abrir, o mod nem corrige o pad: apertar Circle ali fecharia a janela
- * (-1) em vez de abrir. O Auto Z-Counter não tem essa exigência (a janela dele não pede lock-on), por isso parece
- * mais confiável online. Em ki blasts o `guardReady` é só estar livre: a janela do aparo (unk1074) não pede lock-on.
+ * e o rollback refaz o frame nos dois lados. A correção é feita no frame do contato, sem exigir lock-on nem a janela
+ * "pronta": é o aperto em si que abre a janela no frame refeito, como no Auto Z-Counter. Sem R2 + R1 segurados, nada
+ * acontece. Para ki blasts (`blast`) o pad leva Circle + Esquerda: "guarda + direção" abre a janela de aparar
+ * (chr->unk1074) e o BtlColl_TryDeflect perfeito, que é como o jogo apara um Destructo Disc.
  */
 int PortZc_Defend(int d, int r1r2, int guardReady, int mode) {
     load();
+    (void)guardReady; /* o painel ainda mostra a janela; a defesa online não depende dela */
     if (!sTeleport || gPortResim || !r1r2 || d < 0 || d > 1 || d != human_side()) {
         return 0;
     }
@@ -153,16 +155,6 @@ int PortZc_Defend(int d, int r1r2, int guardReady, int mode) {
 
         if (sTpCounted && sTpTick == tick) {
             return 2; /* outro gancho do mesmo frame (contato e volume de acerto): já corrigido */
-        }
-        if (mode == 2) {
-            return 0; /* golpe comum online: o Auto Z-Counter cobre o primeiro hit; não gasta a guarda */
-        }
-        if (!guardReady) {
-            return 0; /* sem lock-on ou janela da guarda em recarga: o Circle não abriria a esquiva */
-        }
-        if (sTpCounted && tick >= sTpTick && tick - sTpTick < 35) {
-            return 0; /* ainda na recarga do aperto anterior: unk107C pode marcar -30 no último frame dela, e
-                         apertar ali fecharia a janela (-1) em vez de abrir. 35 blanks cobrem os 34 frames. */
         }
         if (!Port_NetAutoTeleport(tick, mode == 1)) {
             return 0; /* sem rollback não há como corrigir um blank: como no Auto Z-Counter, não atua */
@@ -180,7 +172,7 @@ int PortZc_Defend(int d, int r1r2, int guardReady, int mode) {
     return 1;         /* offline: o gancho marca a esquiva direto */
 }
 
-/* Gancho de btl_char_move.c (só lê): guarda por que a guarda certeira está ou não disponível para o painel. */
+/* Gancho de btl_char_move.c (só lê): como está a janela do jogo para o painel (o mod aperta Circle de qualquer jeito). */
 void PortZc_GuardState(int d, int lockOn, int window, int free) {
     if (d != human_side()) {
         return;

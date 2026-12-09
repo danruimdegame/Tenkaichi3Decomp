@@ -57,14 +57,14 @@ int PortZc_AutoAllowed(int d, int firstHit, int anim);  /* decide se este primei
 void PortZc_AutoPress(int d);                           /* registra o aperto sintético no frame do hit */
 
 /*
- * Auto Teleport / defesa (R2 + R1 segurados): no frame em que qualquer golpe encosta, faz a guarda certeira, que o
- * jogo troca pelo passo vazio (afterimage) nos rushes e agarres e usa como guarda nos golpes e blasts. `r1r2` é
- * calculado pelo gancho da luta. `guardReady` diz se online a janela da guarda pode abrir agora (o jogo exige
- * lock-on e a janela fora da recarga): sem isso apertar Circle não esquivaria e só gastaria a recarga. `mode` é
- * 0 = rush/agarre (guarda certeira online), 1 = ki blast (Circle + direção, aparo) ou 2 = só offline (golpe comum:
- * online o Auto Z-Counter cobre o primeiro hit e, no meio do combo, o jogo não deixa agir). Devolve 0 = nada, 1 =
- * offline (o gancho marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad deste blank foi
- * corrigido e o rollback refaz o frame).
+ * Auto Teleport / defesa (R2 + R1 segurados): no frame em que qualquer golpe encosta, aperta Circle no pad e o
+ * rollback refaz o frame, como o Auto Z-Counter faz com Cima + Quadrado. O aperto abre as janelas de defesa do
+ * próprio jogo naquele frame (0x1068 esquiva do golpe comum, 0x106C esquiva livre de supers/blasts, 0x1078
+ * quebra-agarre, 0x107C aparo de rush/agarre), então não depende de lock-on nem de a janela já estar "pronta", e
+ * vale também para golpes pelas costas. `r1r2` é calculado pelo gancho da luta. `guardReady` é só informativo (o
+ * painel mostra a janela); a defesa online não o usa. `mode` é 0 = Circle só, 1 = ki blast (Circle + direção, aparo).
+ * Devolve 0 = nada, 1 = offline (o gancho marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad
+ * deste blank foi corrigido e o rollback refaz o frame).
  */
 int PortZc_Defend(int d, int r1r2, int guardReady, int mode);
 

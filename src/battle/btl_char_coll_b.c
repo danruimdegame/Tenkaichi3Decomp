@@ -1116,11 +1116,8 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
         extern int PortZc_Defend(s32 d, s32 r1r2, s32 guardReady, s32 blast);
         s32 r1r2 = (BtlChar_GetPad(chr)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
         s32 blast = hit->type == BTL_HIT_BLAST;
-        /* golpe comum (slot 0..1) online: o Auto Z-Counter cobre o primeiro hit e o jogo não deixa agir no meio do
-           combo; gastar a guarda ali só a deixaria em recarga quando um rush/agarre chegasse. 2 = não atua. */
-        s32 mode = blast ? 1 : (hit->type == BTL_HIT_TECH && hit->owner != NULL && hit->owner->slot <= 1 ? 2 : 0);
-        s32 ready = BtlChar_IsFree(chr) && (blast || (BtlChar_TestFlag(chr, 5) && chr->unk107C <= -30));
-        if (PortZc_Defend(chr->side, r1r2, ready, mode) == 1) {
+        s32 mode = blast ? 1 : 0; /* ki blast leva Circle + direção (aparo); o resto leva só Circle */
+        if (PortZc_Defend(chr->side, r1r2, 0, mode) == 1) {
             BtlChar_SetFlag(chr, 0x42);
             BtlChar_SetFlag(chr, 0x43);
             BtlChar_SetFlag(chr, 0x44);
