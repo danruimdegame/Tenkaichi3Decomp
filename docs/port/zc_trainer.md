@@ -32,8 +32,8 @@ Um mod de treino para o Z-Counter (Cima + Quadrado). Fica na janela do F1, aba *
   São 2..4 frames de janela, mais larga que o 1 frame do Z-Counter, e não depende de **lock-on** nem de a janela já
   estar "pronta": é o aperto em si que a abre no frame refeito. Vale também para golpes **pelas costas** (as rotas do
   jogo usadas aqui não recusam ataque por trás; só a guarda normal de `BtlHit_CheckGuard` recusa, e ela não é o caminho
-  da esquiva). Quando a esquiva sai, a flag 0x12C reabre essas janelas nos frames seguintes, então dá para defender um
-  golpe atrás do outro.
+  da esquiva). Quando a esquiva sai, a flag 0x12C reabre as janelas de esquiva nos frames seguintes, então dá para
+  defender um golpe atrás do outro.
 
   Offline o mod marca a esquiva direto (flags de invulnerabilidade 0x42..0x46 e a esquiva 0x74/0x75, que vira o passo
   vazio no frame seguinte) e ela vale contra tudo. Online, sem rollback ele não atua (como o Auto Z-Counter). Para
