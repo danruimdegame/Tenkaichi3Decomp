@@ -408,7 +408,9 @@ s32 BtlHit_CheckGrab(HitChr *a, HitChr *b) {
            rollback refaz o frame. Só depois da distância/ângulo para não apertar à toa. */
         extern int PortZc_Defend(s32 d, s32 r1r2, s32 guardReady, s32 blast);
         s32 r1r2 = (BtlChar_GetPad(b)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-        if (PortZc_Defend(b->player, r1r2, 0, 0) == 1) {
+        /* Circle só abre a janela do rush/agarre com lock-on, livre e unk107C no piso; senão o mod usa Cima + Quadrado. */
+        s32 ready = BtlChar_IsFree(b) && BtlChar_TestFlag(b, 5) && b->unk107C <= -30;
+        if (PortZc_Defend(b->player, r1r2, ready, 0) == 1) {
             BtlChar_SetFlag(b, 0x42);
             BtlChar_SetFlag(b, 0x43);
             BtlChar_SetFlag(b, 0x44);
@@ -939,7 +941,9 @@ s32 BtlHit_CheckRush(void) {
                0x74/0x75 (o passo vazio do frame seguinte); online corrige o pad com Circle e o rollback refaz. */
             extern int PortZc_Defend(s32 d, s32 r1r2, s32 guardReady, s32 blast);
             s32 r1r2 = (BtlChar_GetPad(b)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-            if (PortZc_Defend(b->player, r1r2, 0, 0) == 1) {
+            /* Circle só abre a janela do rush/agarre com lock-on, livre e unk107C no piso; senão usa Cima + Quadrado. */
+            s32 ready = BtlChar_IsFree(b) && BtlChar_TestFlag(b, 5) && b->unk107C <= -30;
+            if (PortZc_Defend(b->player, r1r2, ready, 0) == 1) {
                 BtlChar_SetFlag(b, 0x42);
                 BtlChar_SetFlag(b, 0x43);
                 BtlChar_SetFlag(b, 0x44);
@@ -1129,7 +1133,9 @@ void BtlHit_TestHit(HitChr *chr) {
                     }
                 } else {
                     s32 r1r2 = (BtlChar_GetPad(opp)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-                    if (PortZc_Defend(oppIdx, r1r2, 0, 0) == 1) {
+                    /* Circle só abre a esquiva do golpe comum com lock-on, livre e unk1068 no piso; senão Cima + Quadrado. */
+                    s32 ready = BtlChar_IsFree(opp) && BtlChar_TestFlag(opp, 5) && opp->unk1068 <= -30;
+                    if (PortZc_Defend(oppIdx, r1r2, ready, 0) == 1) {
                         BtlChar_SetFlag(opp, 0x42);
                         BtlChar_SetFlag(opp, 0x43);
                         BtlChar_SetFlag(opp, 0x44);

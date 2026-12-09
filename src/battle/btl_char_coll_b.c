@@ -1117,7 +1117,9 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
         s32 r1r2 = (BtlChar_GetPad(chr)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
         s32 blast = hit->type == BTL_HIT_BLAST;
         s32 mode = blast ? 1 : 0; /* ki blast leva Circle + direção (aparo); o resto leva só Circle */
-        if (PortZc_Defend(chr->side, r1r2, 0, mode) == 1) {
+        /* Circle só abre a esquiva livre com lock-on, livre e unk106C no piso; senão o mod usa Cima + Quadrado. */
+        s32 ready = BtlChar_IsFree(chr) && BtlChar_TestFlag(chr, 5) && chr->unk106C <= -30;
+        if (PortZc_Defend(chr->side, r1r2, ready, mode) == 1) {
             BtlChar_SetFlag(chr, 0x42);
             BtlChar_SetFlag(chr, 0x43);
             BtlChar_SetFlag(chr, 0x44);

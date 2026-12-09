@@ -25,23 +25,31 @@ Um mod de treino para o Z-Counter (Cima + Quadrado). Fica na janela do F1, aba *
   que este lado já enviou e refaz o frame com rollback, para o outro jogador ver o mesmo counter (sem rollback na
   conexão, o auto não atua online). Só a contagem do painel ignora os frames refeitos.
 - **Auto Teleport / defesa**: com **R2 + R1 segurados**, no frame exato em que **qualquer golpe** encosta o lutador
-  se defende sozinho. Funciona como o Auto Z-Counter: o mod põe **Circle apertado** no pad do frame do contato e deixa
-  o rollback refazer o frame, e é o próprio `BtlMove_UpdateDefenseTimers` que abre as janelas de defesa daquele frame —
-  `chr->unk1068` (esquiva do golpe comum em `BtlHit_CheckDodge`), `chr->unk106C` (esquiva livre de supers/blasts em
-  `BtlColl_TryDodge`), `chr->unk1078` (quebra-agarre) e `chr->unk107C` (aparo de rush/agarre em `BtlHit_CheckRush`).
-  São 2..4 frames de janela, mais larga que o 1 frame do Z-Counter, e não depende de **lock-on** nem de a janela já
-  estar "pronta": é o aperto em si que a abre no frame refeito. Vale também para golpes **pelas costas** (as rotas do
-  jogo usadas aqui não recusam ataque por trás; só a guarda normal de `BtlHit_CheckGuard` recusa, e ela não é o caminho
-  da esquiva). Quando a esquiva sai, a flag 0x12C reabre as janelas de esquiva nos frames seguintes, então dá para
-  defender um golpe atrás do outro.
+  se defende sozinho. O mod corrige o pad daquele blank e o rollback refaz o frame nos dois lados. Ele escolhe entre as
+  duas rotas de defesa do próprio jogo:
 
-  Offline o mod marca a esquiva direto (flags de invulnerabilidade 0x42..0x46 e a esquiva 0x74/0x75, que vira o passo
-  vazio no frame seguinte) e ela vale contra tudo. Online, sem rollback ele não atua (como o Auto Z-Counter). Para
-  **ki blasts** (ex.: Destructo Disc) o pad online leva **Circle + direção**: o jogo lê "guarda + lado" e abre a janela
-  de aparo (`chr->unk1074`), que o `BtlColl_TryDeflect` usa para **aparar** o golpe. Conta como `tp N` nos números da
-  sessão; com a opção ligada, o painel mostra também uma linha de estado da janela do jogo (`guarda pronta`,
-  `recarga da guarda`, `sem lock-on`, `ocupado`) — é só informativo, porque o mod aperta Circle de qualquer jeito. A
-  opção `zc_teleport` (ligada por default) desliga o recurso.
+  1. **Circle**, quando a janela está pronta (`BtlChar_IsFree`, **lock-on** flag 5 e `chr->unk1068/106C/107C` no piso).
+     O `BtlMove_UpdateDefenseTimers` abre no frame refeito `chr->unk1068` (esquiva do golpe comum em
+     `BtlHit_CheckDodge`), `chr->unk106C` (esquiva livre de supers/blasts em `BtlColl_TryDodge`), `chr->unk1078`
+     (quebra-agarre) e `chr->unk107C` (aparo de rush/agarre em `BtlHit_CheckRush`). Em `BtlHit_CheckRush` o contato do
+     rush/agarre vira o passo vazio (afterimage, flags 0x74/0x75) no frame seguinte. É a rota que não olha de que lado
+     vem o golpe.
+  2. **Cima + Quadrado**, quando a janela do Circle não pode abrir. Isso é o normal no meio de uma string: o
+     `BtlMove_UpdateDefenseTimers` zera o aperto de guarda quando falta a flag 5 (`if (!BtlChar_TestFlag(chr, 5))
+     on = 0;`), e o `BtlChar_UpdateLockOn` tira a flag 5 assim que a flag 0x93 sobe — o que acontece em todo frame de
+     reação a golpe (`unkFF8 > 0`). Nesse caso o mod aperta **Cima + Quadrado**, a mesma entrada do Auto Z-Counter: a
+     janela `chr->unk1070` não passa por esse portão e o `BtlHit_CheckGuard` a troca pelo counter (guarda 8), que
+     **teleporta** o defensor para trás do atacante. É o que faz o Auto Teleport ficar tão confiável quanto o Auto
+     Z-Counter, inclusive no golpe forte e no começo de uma string de costas.
+
+  Assim todo contato tem uma das duas defesas; o mod nunca deixa o frame passar. A esquiva com Circle, quando sai,
+  reabre as janelas nos frames seguintes pela flag 0x12C. Offline o mod marca a esquiva direto (flags de
+  invulnerabilidade 0x42..0x46 e a esquiva 0x74/0x75) e ela vale contra tudo. Online, sem rollback ele não atua (como o
+  Auto Z-Counter). Para **ki blasts** (ex.: Destructo Disc) o pad online leva **Circle + direção**: o jogo lê "guarda +
+  lado" e abre a janela de aparo (`chr->unk1074`), que não depende do lock-on, e o `BtlColl_TryDeflect` **apara** o
+  golpe. Conta como `tp N` nos números da sessão; com a opção ligada, o painel mostra também uma linha de estado da
+  janela do Circle (`guarda pronta`, `recarga da guarda`, `sem lock-on`, `ocupado`) — ela só decide a rota. A opção
+  `zc_teleport` (ligada por default) desliga o recurso.
 - **Boneco de treino**: troca os botões da IA do lado da CPU por um roteiro: golpe único em ritmo fixo, rush combo
   em loop, golpe único com intervalo aleatório, parado, ou só defende. Longe do adversário ele vai até você (dash).
 - **Vida e ki infinitos** enquanto o boneco está ligado.

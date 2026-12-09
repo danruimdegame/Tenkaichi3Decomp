@@ -2405,6 +2405,9 @@ int Port_NetAutoPress(unsigned tick) {
     if (sMode <= 0 || sMe < 0 || sMe > 1 || sRollMax <= 0 || tick < sPub) {
         return 0;
     }
+    if (sAutoPending && sAutoTick == tick) {
+        return 1; /* este blank já foi corrigido neste frame (o Auto Teleport chegou antes) */
+    }
     p = sIn[sMe][tick % RING];
     p[0] = (unsigned char)(p[0] & ~0x10u); /* Cima: bit ativo é 0 */
     p[1] = (unsigned char)(p[1] & ~0x80u); /* Quadrado: bit ativo é 0 */
@@ -2430,6 +2433,9 @@ int Port_NetAutoTeleport(unsigned tick, int side) {
 
     if (sMode <= 0 || sMe < 0 || sMe > 1 || sRollMax <= 0 || tick < sPub) {
         return 0;
+    }
+    if (sAutoPending && sAutoTick == tick) {
+        return 1; /* este blank já foi corrigido neste frame (o Auto Z-Counter chegou antes) */
     }
     p = sIn[sMe][tick % RING];
     p[1] = (unsigned char)(p[1] & ~0x20u); /* Circle: bit ativo é 0 */

@@ -57,14 +57,17 @@ int PortZc_AutoAllowed(int d, int firstHit, int anim);  /* decide se este primei
 void PortZc_AutoPress(int d);                           /* registra o aperto sintético no frame do hit */
 
 /*
- * Auto Teleport / defesa (R2 + R1 segurados): no frame em que qualquer golpe encosta, aperta Circle no pad e o
- * rollback refaz o frame, como o Auto Z-Counter faz com Cima + Quadrado. O aperto abre as janelas de defesa do
- * próprio jogo naquele frame (0x1068 esquiva do golpe comum, 0x106C esquiva livre de supers/blasts, 0x1078
- * quebra-agarre, 0x107C aparo de rush/agarre), então não depende de lock-on nem de a janela já estar "pronta", e
- * vale também para golpes pelas costas. `r1r2` é calculado pelo gancho da luta. `guardReady` é só informativo (o
- * painel mostra a janela); a defesa online não o usa. `mode` é 0 = Circle só, 1 = ki blast (Circle + direção, aparo).
- * Devolve 0 = nada, 1 = offline (o gancho marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad
- * deste blank foi corrigido e o rollback refaz o frame).
+ * Auto Teleport / defesa (R2 + R1 segurados): no frame em que qualquer golpe encosta, corrige o pad deste blank e o
+ * rollback refaz o frame. Se a janela do Circle está pronta (livre + lock-on + unk1068/106C/107C no piso), aperta
+ * Circle e o próprio BtlMove_UpdateDefenseTimers abre a esquiva do frame (0x1068 golpe comum, 0x106C esquiva livre,
+ * 0x1078 quebra-agarre, 0x107C aparo de rush/agarre). No meio de uma string o jogo zera o aperto de guarda quando falta
+ * a flag 5 (lock-on, que cai em toda reação a golpe), então nesse caso aperta Cima + Quadrado, a mesma entrada do Auto
+ * Z-Counter: a janela 0x1070 não passa por esse portão e o BtlHit_CheckGuard a troca pelo counter (guarda 8). Assim todo
+ * contato tem uma defesa, e vale também para golpes pelas costas. `r1r2` é calculado pelo gancho da luta. `guardReady`
+ * diz se a janela do Circle está pronta; ele só escolhe a rota (Circle ou Cima + Quadrado), nunca desiste do contato.
+ * `mode` é 0 = golpe/rush/agarre, 1 = ki blast (Circle + direção, aparo sem lock-on). Devolve 0 = nada, 1 = offline (o
+ * gancho marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad deste blank foi corrigido e o
+ * rollback refaz o frame).
  */
 int PortZc_Defend(int d, int r1r2, int guardReady, int mode);
 

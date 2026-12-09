@@ -137,14 +137,14 @@ void ZcTrain_Draw(void) {
     te = font->CalcTextSizeA(small, 10000.0f, 0.0f, text);
     outlined(dl, font, small, ImVec2(x0 + (pw - te.x) * 0.5f, y0 + ph - 2.0f * small - 9.0f * s), IM_COL32(220, 225, 240, 230), text);
 
-    // Com o Auto Teleport ligado, como está a janela do jogo agora (só informativo: o mod aperta Circle no contato).
+    // Com o Auto Teleport ligado, como está a janela do jogo agora (só informativo: no contato o mod usa Circle ou Cima + Quadrado).
     if (PortZc_TeleportOn()) {
         ImU32 gc = IM_COL32(150, 160, 175, 235);
-        const char *gt = "Auto Teleport: sem lock-on (o mod aperta Circle do mesmo jeito)";
+        const char *gt = "Auto Teleport: sem lock-on (usa Cima + Quadrado no contato)";
         switch (v.guard) {
-        case ZC_GUARD_READY: gc = IM_COL32(90, 255, 130, 235); gt = "Auto Teleport: guarda pronta"; break;
-        case ZC_GUARD_RECOVER: gc = IM_COL32(255, 220, 80, 235); gt = "Auto Teleport: recarga da guarda (o mod aperta Circle do mesmo jeito)"; break;
-        case ZC_GUARD_BUSY: gc = IM_COL32(255, 150, 60, 235); gt = "Auto Teleport: ocupado (levando golpe; aperta Circle assim que o jogo deixar)"; break;
+        case ZC_GUARD_READY: gc = IM_COL32(90, 255, 130, 235); gt = "Auto Teleport: guarda pronta (Circle)"; break;
+        case ZC_GUARD_RECOVER: gc = IM_COL32(255, 220, 80, 235); gt = "Auto Teleport: recarga da guarda (usa Cima + Quadrado no contato)"; break;
+        case ZC_GUARD_BUSY: gc = IM_COL32(255, 150, 60, 235); gt = "Auto Teleport: ocupado (usa Cima + Quadrado no contato)"; break;
         default: break;
         }
         te = font->CalcTextSizeA(small, 10000.0f, 0.0f, gt);
@@ -177,28 +177,29 @@ void ZcTrain_Tab(float scale) {
         PortZc_SetTeleport(autotp ? 1 : 0);
     }
     ImGui::SetItemTooltip("Enquanto R2 e R1 estiverem segurados, no frame exato em que qualquer golpe encosta o lutador\n"
-                          "se defende sozinho: rushes e agarres viram o passo vazio (afterimage, invulneravel), e golpes\n"
-                          "e ki blasts sao esquivados/guardados. Ki blasts (ex.: Destructo Disc) levam guarda + direcao no\n"
-                          "pad, que o jogo troca pelo aparo (deflect). Funciona como o Auto Z-Counter: online o mod aperta\n"
-                          "Circle no pad do frame do contato e o rollback refaz o frame, sem exigir lock-on nem a janela\n"
-                          "ja estar pronta, e vale tambem para golpes pelas costas. Offline esquiva tudo; online depende\n"
-                          "do rollback (o pad e enviado aos dois lados).\n"
-                          "Cada defesa aparece como 'tp N' nos numeros da sessao; a linha 'Guarda agora' mostra so como\n"
-                          "estava a janela do jogo (o mod aperta Circle de qualquer jeito).");
+                          "se defende sozinho. Se a janela do Circle esta pronta, ele aperta Circle: rushes e agarres viram\n"
+                          "o passo vazio (afterimage, invulneravel) e golpes sao esquivados. No meio de uma string o jogo\n"
+                          "zera o Circle quando falta lock-on (toda reacao a golpe tira o lock-on), entao nesse caso o mod\n"
+                          "aperta Cima + Quadrado, a mesma entrada do Auto Z-Counter, que o jogo troca pelo counter e\n"
+                          "teleporta voce para tras do atacante. Todo contato tem uma das duas defesas, inclusive golpes\n"
+                          "pelas costas. Ki blasts (ex.: Destructo Disc) levam guarda + direcao no pad, que o jogo troca\n"
+                          "pelo aparo (deflect). Offline esquiva tudo; online o rollback refaz o frame nos dois lados.\n"
+                          "Cada defesa aparece como 'tp N' nos numeros da sessao; a linha 'Guarda agora' mostra como\n"
+                          "estava a janela do Circle (ela so decide a rota; o mod nunca deixa o contato sem defesa).");
     if (autotp) {
         ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "Auto Teleport ligado: segure R2 + R1 durante a luta.");
         PortZcView gv;
         PortZc_View(&gv);
-        const char *gs = "sem lock-on (o mod aperta Circle do mesmo jeito)";
+        const char *gs = "sem lock-on (usa Cima + Quadrado no contato)";
         ImVec4 gc(0.62f, 0.66f, 0.74f, 1.0f);
         if (gv.guard == ZC_GUARD_READY) {
-            gs = "guarda pronta";
+            gs = "guarda pronta (Circle)";
             gc = ImVec4(0.4f, 1.0f, 0.5f, 1.0f);
         } else if (gv.guard == ZC_GUARD_RECOVER) {
-            gs = "recarga da guarda (o mod aperta Circle do mesmo jeito)";
+            gs = "recarga da guarda (usa Cima + Quadrado no contato)";
             gc = ImVec4(1.0f, 0.87f, 0.35f, 1.0f);
         } else if (gv.guard == ZC_GUARD_BUSY) {
-            gs = "ocupado (levando golpe; aperta Circle assim que o jogo deixar)";
+            gs = "ocupado (usa Cima + Quadrado no contato)";
             gc = ImVec4(1.0f, 0.6f, 0.25f, 1.0f);
         }
         ImGui::TextColored(gc, "Guarda agora: %s", gs);
