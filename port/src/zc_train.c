@@ -21,13 +21,12 @@
  * variáveis daqui não são estado do jogo (port/tools/make_state.py).
  *
  * O Auto Teleport / defesa (PortZc_Defend, chamado em btl_char_hit.c/btl_char_coll_b.c) é o mesmo esquema: com
- * R2 + R1 segurados, no frame em que qualquer golpe encosta ele corrige o pad. Offline marca a esquiva direto (flags
- * de invulnerabilidade 0x42..0x46 e as flags 0x74/0x75, que viram o passo vazio no frame seguinte); online escolhe a
- * rota pelo estado do jogo, corrige o pad desse blank e deixa o rollback refazer o frame. Com a janela do Circle
- * pronta, aperta Circle (Port_NetAutoTeleport) e o BtlMove_UpdateDefenseTimers abre 0x1068/0x106C/0x1078/0x107C. Sem
- * ela (o jogo zera o aperto de guarda quando falta a flag 5, que cai em toda reação a golpe), aperta Cima + Quadrado
- * (Port_NetAutoPress), a mesma entrada do Auto Z-Counter, e a janela 0x1070 vira o counter/teleporte. Os dois valem
- * para golpes pelas costas. Sem rollback não atua online.
+ * R2 + R1 segurados, no frame em que qualquer golpe encosta ele manda "guarda + direção" no pad. Offline marca a
+ * invulnerabilidade e a esquiva direto (flags 0x42..0x46 e 0x74/0x75, que viram o passo vazio no frame seguinte);
+ * online corrige o pad desse blank (Port_NetAutoTeleport) e deixa o rollback refazer o frame, como o Auto Z-Counter
+ * faz com Cima + Quadrado. "Guarda + direção" é o input do passo vazio (ações 0x20..0x23, invulnerável), que é o
+ * teleporte; o mesmo aperto também abre as janelas de BtlMove_UpdateDefenseTimers (0x1068, 0x106C, 0x1078, 0x107C)
+ * e a de aparo de blast (0x1074). Vale também para golpes pelas costas. Sem rollback não atua online.
  */
 #include <stdint.h>
 #include <string.h>
@@ -38,8 +37,7 @@ extern int gPortResim;              /* gs/state.c: frames sendo refeitos depois 
 extern int Port_NetActive(void);    /* gs/net.c */
 extern int Port_NetMe(void);        /* gs/net.c: o lado deste jogador numa partida online, 0 ou 1 */
 extern unsigned Port_NetTick(void); /* gs/net.c: o blank que está sendo simulado */
-extern int Port_NetAutoTeleport(unsigned tick, int side); /* gs/net.c: corrige o pad do blank (Circle, ou Circle + direção) */
-extern int Port_NetAutoPress(unsigned tick);              /* gs/net.c: corrige o pad do blank (Cima + Quadrado, o Z-Counter) */
+extern int Port_NetAutoTeleport(unsigned tick, int side); /* gs/net.c: corrige o pad do blank (Circle, com `side` + direção) */
 extern int Port_Setting(const char *name, int def); /* plat_settings.c */
 extern void Port_SettingSave(const char *name, int value);
 extern void Port_SettingsWrite(void);
@@ -127,57 +125,43 @@ void PortZc_AutoPress(int d) {
 /* ---- Auto Teleport / defesa (R2 + R1) ---- */
 
 /*
- * Defesa no instante do golpe, com as duas rotas que o próprio jogo usa para escapar de um combo:
+ * O teleporte é o "passo vazio" (vanishing step): ações 0x20..0x23, sete frames invulneráveis (flags 0x42..0x46).
+ * Entrando na ação com as flags 0x74/0x75/0x76 ela ainda marca a esquiva certeira (flag 0x12C, evento 0x41). O jogo
+ * escolhe essa ação em BtlDecide_Main pelo input "guarda apertada + direção" (ids 29..32), sem janela de 1 frame: é uma
+ * ação de movimento com custo de ki. Por isso o teleporte vale de qualquer lado e é bem mais largo que o Z-Counter
+ * (chr->unk1070, 1 frame).
  *
- * 1) Circle (Port_NetAutoTeleport): um Circle recém-apertado abre chr->unk1068 (a esquiva do golpe comum em
- *    BtlHit_CheckDodge), chr->unk106C (a esquiva livre de BtlColl_TryDodge), chr->unk1078 (o quebra-agarre) e
- *    chr->unk107C (o aparo de rush/agarre em BtlHit_CheckRush), tudo pelo BtlMove_UpdateDefenseTimers no frame refeito.
- *    Em BtlHit_CheckRush, com a animação do defensor tendo a flag 0xB1, o contato do rush/agarre vira esquiva: o
- *    atacante leva a flag 0x63 (erro) e o defensor 0x74/0x75, que o BtlAct_CheckForced transforma no passo vazio (ação
- *    0x21/0x22) no frame seguinte. É a rota da esquiva/afterimage, e não olha de que lado vem o golpe.
+ * Apertar só Circle (sem direção) NÃO entra no passo vazio: abre as janelas de defesa de BtlMove_UpdateDefenseTimers
+ * (chr->unk1068 golpe comum, chr->unk106C esquiva livre, chr->unk1078 quebra-agarre e chr->unk107C aparo de
+ * rush/agarre) e, no máximo, o "desaparecer atrás" (ação 0x24), que ainda pede a flag 0xB3 e chr->unk1080 > 0. Por
+ * isso o mod manda Circle + Esquerda em todo contato: o mesmo "guarda + direção" entra no passo vazio e, de quebra,
+ * abre as janelas de defesa e a janela de aparo de blast (chr->unk1074, BtlColl_TryDeflect). O passo vazio não olha de
+ * que lado vem o golpe, então vale também para golpes pelas costas.
  *
- *    Só que o próprio BtlMove_UpdateDefenseTimers zera o aperto de guarda quando o lutador está sem a flag 5:
- *    `if (!BtlChar_TestFlag(chr, 5)) on = 0;`. E o BtlChar_UpdateLockOn tira a flag 5 assim que a flag 0x93 sobe, o
- *    que acontece em todo frame de reação a golpe (unkFF8 > 0). Ou seja: no meio de uma string o Circle fica mudo pelo
- *    próprio jogo, mesmo com o pad certo.
- *
- * 2) Cima + Quadrado (Port_NetAutoPress), a mesma entrada do Auto Z-Counter: a janela chr->unk1070 não passa por esse
- *    portão, então continua abrindo no meio da string. O BtlHit_CheckGuard a troca pelo counter (resultado de guarda 8)
- *    no primeiro hit do golpe, que teleporta o defensor para trás do atacante. É por isso que o Auto Z-Counter parece
- *    mais confiável online.
- *
- * Por isso o mod escolhe: se a janela do Circle está de fato pronta (livre + lock-on + chr->unk107C no piso), aperta
- * Circle; senão aperta Cima + Quadrado. Assim todo contato tem uma defesa, do primeiro hit da string ao golpe forte, e
- * o rollback refaz o frame nos dois lados. Offline marca a esquiva direto (flags 0x42..0x46 e 0x74/0x75). Sem R2 + R1
- * segurados nada acontece. Para ki blasts (`blast`) o pad leva Circle + Esquerda: "guarda + direção" abre a janela de
- * aparar (chr->unk1074), que não depende do lock-on, e o BtlColl_TryDeflect perfeito (Destructo Disc).
+ * Offline o mod marca a invulnerabilidade e a esquiva direto (flags 0x42..0x46 e 0x74/0x75, que viram o passo vazio no
+ * frame seguinte); online ele corrige o pad do blank (Port_NetAutoTeleport) e o rollback refaz o frame nos dois lados,
+ * como o Auto Z-Counter. Sem rollback não atua online. Sem R2 + R1 segurados nada acontece.
  */
 int PortZc_Defend(int d, int r1r2, int guardReady, int mode) {
     load();
+    (void)guardReady; /* o painel mostra a janela; a rota é sempre guarda + direção */
+    (void)mode;       /* ki blast ou golpe: o pad leva Circle + direção nos dois casos */
     if (!sTeleport || gPortResim || !r1r2 || d < 0 || d > 1 || d != human_side()) {
         return 0;
     }
     if (Port_NetActive()) {
         unsigned tick = Port_NetTick();
-        int ok;
 
         if (sTpCounted && sTpTick == tick) {
             return 2; /* outro gancho do mesmo frame (contato e volume de acerto): já corrigido */
         }
-        if (mode == 1) {
-            ok = Port_NetAutoTeleport(tick, 1);   /* ki blast: Circle + direção (aparo, sem lock-on) */
-        } else if (guardReady) {
-            ok = Port_NetAutoTeleport(tick, 0);   /* janela do Circle pronta: esquiva/afterimage */
-        } else {
-            ok = Port_NetAutoPress(tick);         /* sem lock-on/em reação: Cima + Quadrado, como o Auto Z-Counter */
-        }
-        if (!ok) {
+        if (!Port_NetAutoTeleport(tick, 1)) {
             return 0; /* sem rollback não há como corrigir um blank: como no Auto Z-Counter, não atua */
         }
         sTpTick = tick;
         sTpCounted = 1;
         sView.teleports++;
-        return 2;     /* o rollback refaz este frame com o pad corrigido */
+        return 2;     /* o rollback refaz este frame com Circle + direção no pad */
     }
     if (sTpFrame == sFrame) {
         return 1;     /* o mesmo frame já foi marcado pelo outro gancho */
@@ -187,7 +171,7 @@ int PortZc_Defend(int d, int r1r2, int guardReady, int mode) {
     return 1;         /* offline: o gancho marca a esquiva direto */
 }
 
-/* Gancho de btl_char_move.c (só lê): como está a janela do Circle para o painel (ela decide entre Circle e Cima + Quadrado). */
+/* Gancho de btl_char_move.c (só lê): como está a janela do Circle para o painel (a defesa manda guarda + direção). */
 void PortZc_GuardState(int d, int lockOn, int window, int free) {
     if (d != human_side()) {
         return;

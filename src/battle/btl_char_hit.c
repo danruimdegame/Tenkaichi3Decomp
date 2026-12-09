@@ -404,13 +404,11 @@ s32 BtlHit_CheckGrab(HitChr *a, HitChr *b) {
 #ifdef PORT
     {
         /* port/src/zc_train.c: Auto Teleport / defesa (R2 + R1). Aqui o agarre de proximidade (atacante com
-           0x4C/0x4D) realmente pegaria: offline marca a esquiva e devolve 0; online corrige o pad com Circle e o
-           rollback refaz o frame. Só depois da distância/ângulo para não apertar à toa. */
+           0x4C/0x4D) realmente pegaria: offline marca a esquiva e devolve 0; online manda "guarda + direção" no pad
+           (passo vazio/teleporte) e o rollback refaz o frame. Só depois da distância/ângulo para não apertar à toa. */
         extern int PortZc_Defend(s32 d, s32 r1r2, s32 guardReady, s32 blast);
         s32 r1r2 = (BtlChar_GetPad(b)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-        /* Circle só abre a janela do rush/agarre com lock-on, livre e unk107C no piso; senão o mod usa Cima + Quadrado. */
-        s32 ready = BtlChar_IsFree(b) && BtlChar_TestFlag(b, 5) && b->unk107C <= -30;
-        if (PortZc_Defend(b->player, r1r2, ready, 0) == 1) {
+        if (PortZc_Defend(b->player, r1r2, 0, 0) == 1) {
             BtlChar_SetFlag(b, 0x42);
             BtlChar_SetFlag(b, 0x43);
             BtlChar_SetFlag(b, 0x44);
@@ -938,12 +936,11 @@ s32 BtlHit_CheckRush(void) {
         {
             /* port/src/zc_train.c: Auto Teleport / defesa (R2 + R1). Qualquer contato de rush (golpe comum, rush
                super ou agarre) no frame em que encosta: offline marca as flags de invulnerabilidade e a esquiva
-               0x74/0x75 (o passo vazio do frame seguinte); online corrige o pad com Circle e o rollback refaz. */
+               0x74/0x75 (o passo vazio do frame seguinte); online manda "guarda + direção" no pad (passo
+               vazio/teleporte) e o rollback refaz. */
             extern int PortZc_Defend(s32 d, s32 r1r2, s32 guardReady, s32 blast);
             s32 r1r2 = (BtlChar_GetPad(b)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-            /* Circle só abre a janela do rush/agarre com lock-on, livre e unk107C no piso; senão usa Cima + Quadrado. */
-            s32 ready = BtlChar_IsFree(b) && BtlChar_TestFlag(b, 5) && b->unk107C <= -30;
-            if (PortZc_Defend(b->player, r1r2, ready, 0) == 1) {
+            if (PortZc_Defend(b->player, r1r2, 0, 0) == 1) {
                 BtlChar_SetFlag(b, 0x42);
                 BtlChar_SetFlag(b, 0x43);
                 BtlChar_SetFlag(b, 0x44);
@@ -1112,7 +1109,7 @@ void BtlHit_TestHit(HitChr *chr) {
                 /* port/src/zc_train.c: o frame em que o Z-Counter teria de ser apertado. Com o auto ligado,
                    offline a janela abre aqui; online o pad deste lado é corrigido e o frame é refeito.
                    Sem o counter valer (auto desligado ou animação sem a flag 0x31), o Auto Teleport / defesa
-                   (R2 + R1) assume: offline marca a esquiva, online corrige o pad com Circle. */
+                   (R2 + R1) assume: offline marca a esquiva, online manda guarda + direção (passo vazio). */
                 extern void PortZc_HitTest(s32 d, s32 firstHit, s32 anim);
                 extern int PortZc_AutoAllowed(s32 d, s32 firstHit, s32 anim);
                 extern void PortZc_AutoPress(s32 d);
@@ -1133,9 +1130,7 @@ void BtlHit_TestHit(HitChr *chr) {
                     }
                 } else {
                     s32 r1r2 = (BtlChar_GetPad(opp)->held & (PAD_R1 | PAD_R2)) == (PAD_R1 | PAD_R2);
-                    /* Circle só abre a esquiva do golpe comum com lock-on, livre e unk1068 no piso; senão Cima + Quadrado. */
-                    s32 ready = BtlChar_IsFree(opp) && BtlChar_TestFlag(opp, 5) && opp->unk1068 <= -30;
-                    if (PortZc_Defend(oppIdx, r1r2, ready, 0) == 1) {
+                    if (PortZc_Defend(oppIdx, r1r2, 0, 0) == 1) {
                         BtlChar_SetFlag(opp, 0x42);
                         BtlChar_SetFlag(opp, 0x43);
                         BtlChar_SetFlag(opp, 0x44);
