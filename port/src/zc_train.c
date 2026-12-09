@@ -143,7 +143,7 @@ void PortZc_AutoPress(int d) {
  * (-1) em vez de abrir. O Auto Z-Counter não tem essa exigência (a janela dele não pede lock-on), por isso parece
  * mais confiável online. Em ki blasts o `guardReady` é só estar livre: a janela do aparo (unk1074) não pede lock-on.
  */
-int PortZc_Defend(int d, int r1r2, int guardReady, int blast) {
+int PortZc_Defend(int d, int r1r2, int guardReady, int mode) {
     load();
     if (!sTeleport || gPortResim || !r1r2 || d < 0 || d > 1 || d != human_side()) {
         return 0;
@@ -154,13 +154,17 @@ int PortZc_Defend(int d, int r1r2, int guardReady, int blast) {
         if (sTpCounted && sTpTick == tick) {
             return 2; /* outro gancho do mesmo frame (contato e volume de acerto): já corrigido */
         }
+        if (mode == 2) {
+            return 0; /* golpe comum online: o Auto Z-Counter cobre o primeiro hit; não gasta a guarda */
+        }
         if (!guardReady) {
             return 0; /* sem lock-on ou janela da guarda em recarga: o Circle não abriria a esquiva */
         }
-        if (sTpCounted && tick >= sTpTick && tick - sTpTick < 4) {
-            return 2; /* o rollback do primeiro aperto ainda vai refazer este frame */
+        if (sTpCounted && tick >= sTpTick && tick - sTpTick < 35) {
+            return 0; /* ainda na recarga do aperto anterior: unk107C pode marcar -30 no último frame dela, e
+                         apertar ali fecharia a janela (-1) em vez de abrir. 35 blanks cobrem os 34 frames. */
         }
-        if (!Port_NetAutoTeleport(tick, blast)) {
+        if (!Port_NetAutoTeleport(tick, mode == 1)) {
             return 0; /* sem rollback não há como corrigir um blank: como no Auto Z-Counter, não atua */
         }
         sTpTick = tick;
@@ -174,6 +178,22 @@ int PortZc_Defend(int d, int r1r2, int guardReady, int blast) {
     sTpFrame = sFrame;
     sView.teleports++;
     return 1;         /* offline: o gancho marca a esquiva direto */
+}
+
+/* Gancho de btl_char_move.c (só lê): guarda por que a guarda certeira está ou não disponível para o painel. */
+void PortZc_GuardState(int d, int lockOn, int window, int free) {
+    if (d != human_side()) {
+        return;
+    }
+    if (!free) {
+        sView.guard = ZC_GUARD_BUSY;
+    } else if (!lockOn) {
+        sView.guard = ZC_GUARD_NOLOCK;
+    } else if (window <= -30) {
+        sView.guard = ZC_GUARD_READY;
+    } else {
+        sView.guard = ZC_GUARD_RECOVER;
+    }
 }
 
 static void post(int d, int kind, int diff, int anim) {
@@ -409,6 +429,7 @@ void PortZc_BattleStart(void) {
     memset(sDum, 0, sizeof(sDum));
     sTpFrame = -1;
     sTpCounted = 0;
+    sView.guard = ZC_GUARD_NOLOCK;
     sView.kind = ZC_NONE;
     sView.lockout = 0;
     sView.seq++;

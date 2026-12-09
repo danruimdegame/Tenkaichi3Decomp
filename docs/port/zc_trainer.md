@@ -38,7 +38,10 @@ Um mod de treino para o Z-Counter (Cima + Quadrado). Fica na janela do F1, aba *
   frames em recarga depois de cada aperto de guarda; por isso o Auto Teleport online só esquiva rushes/agarres quando
   você está travado no adversário e a janela está livre (o mod nem aperta Circle fora disso, para não gastar a
   recarga). A janela do Auto Z-Counter não exige lock-on, então ele tende a parecer mais confiável online. Conta como
-  `tp N` nos números da sessão. A opção `zc_teleport` (ligada por default) desliga o recurso.
+  `tp N` nos números da sessão; com a opção ligada, o painel mostra também uma linha de estado da guarda
+  (`guarda pronta`, `recarga da guarda`, `sem lock-on`, `ocupado`), para ver na hora por que um golpe passou. O mod
+  ainda espera 35 blanks desde o último Circle que ele mesmo apertou: no último frame da recarga `unk107C` já marca
+  -30, mas apertar ali o fecharia (-1) em vez de abrir. A opção `zc_teleport` (ligada por default) desliga o recurso.
 - **Boneco de treino**: troca os botões da IA do lado da CPU por um roteiro: golpe único em ritmo fixo, rush combo
   em loop, golpe único com intervalo aleatório, parado, ou só defende. Longe do adversário ele vai até você (dash).
 - **Vida e ki infinitos** enquanto o boneco está ligado.

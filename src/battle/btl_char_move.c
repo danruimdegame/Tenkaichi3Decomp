@@ -1710,6 +1710,12 @@ void BtlMove_UpdateDefenseTimers(BtlMoveChr *chr) {
             chr->unk107C = -1;
         }
     }
+#ifdef PORT
+    {
+        extern void PortZc_GuardState(s32 d, s32 lockOn, s32 window, s32 free); /* port/src/zc_train.c: painel, só lê */
+        PortZc_GuardState(chr->player, BtlChar_TestFlag(chr, 5), chr->unk107C, BtlChar_IsFree(chr));
+    }
+#endif
     if (BtlParam_GetFlags2(chr) & 8) {
         chr->unk1080++;
         if (chr->unk1080 >= 2) {

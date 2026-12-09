@@ -70,7 +70,7 @@ void ZcTrain_Draw(void) {
     ImFont *font = ImGui::GetFont();
     float W = (float)gUiPresentW, H = (float)gUiPresentH;
     float s = H / 448.0f;                     // em pixels do jogo (448 de altura)
-    float pw = 230.0f * s, ph = 74.0f * s;
+    float pw = 230.0f * s, ph = 92.0f * s;
     float x0 = (float)gUiPresentX + (W - pw) * 0.5f, y0 = (float)gUiPresentY + H - ph - 40.0f * s;
     float big = 17.0f * s, small = 9.5f * s;
 
@@ -135,7 +135,21 @@ void ZcTrain_Draw(void) {
     // Os números da sessão.
     snprintf(text, sizeof(text), "acertos %d/%d   auto %d   tp %d   sequencia %d   melhor %d", v.hits, v.tries, v.autos, v.teleports, v.streak, v.best);
     te = font->CalcTextSizeA(small, 10000.0f, 0.0f, text);
-    outlined(dl, font, small, ImVec2(x0 + (pw - te.x) * 0.5f, y0 + ph - small - 4.0f * s), IM_COL32(220, 225, 240, 230), text);
+    outlined(dl, font, small, ImVec2(x0 + (pw - te.x) * 0.5f, y0 + ph - 2.0f * small - 9.0f * s), IM_COL32(220, 225, 240, 230), text);
+
+    // Com o Auto Teleport ligado, por que a guarda do R2 + R1 está (ou não) disponível agora.
+    if (PortZc_TeleportOn()) {
+        ImU32 gc = IM_COL32(150, 160, 175, 235);
+        const char *gt = "Auto Teleport: sem lock-on (nao esquiva)";
+        switch (v.guard) {
+        case ZC_GUARD_READY: gc = IM_COL32(90, 255, 130, 235); gt = "Auto Teleport: guarda pronta"; break;
+        case ZC_GUARD_RECOVER: gc = IM_COL32(255, 220, 80, 235); gt = "Auto Teleport: recarga da guarda"; break;
+        case ZC_GUARD_BUSY: gc = IM_COL32(255, 150, 60, 235); gt = "Auto Teleport: ocupado (levando golpe)"; break;
+        default: break;
+        }
+        te = font->CalcTextSizeA(small, 10000.0f, 0.0f, gt);
+        outlined(dl, font, small, ImVec2(x0 + (pw - te.x) * 0.5f, y0 + ph - small - 4.0f * s), gc, gt);
+    }
 }
 
 // A aba "Treino" da janela do F1.
@@ -169,9 +183,25 @@ void ZcTrain_Tab(float scale) {
                           "do rollback (o pad e enviado aos dois lados). No online a guarda de rush/agarre so abre com\n"
                           "lock-on no adversario e fora da recarga de ~34 frames depois de cada aperto de guarda, por isso\n"
                           "ela esquiva as vezes (o Auto Z-Counter nao tem essa exigencia). Vale de qualquer posicao.\n"
-                          "Cada defesa aparece como 'tp N' nos numeros da sessao.");
+                          "Cada defesa aparece como 'tp N' nos numeros da sessao; a linha 'Guarda agora' diz se a guarda\n"
+                          "esta pronta, em recarga, sem lock-on ou ocupada.");
     if (autotp) {
         ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "Auto Teleport ligado: segure R2 + R1 durante a luta.");
+        PortZcView gv;
+        PortZc_View(&gv);
+        const char *gs = "sem lock-on no adversario (nao esquiva)";
+        ImVec4 gc(0.62f, 0.66f, 0.74f, 1.0f);
+        if (gv.guard == ZC_GUARD_READY) {
+            gs = "guarda pronta";
+            gc = ImVec4(0.4f, 1.0f, 0.5f, 1.0f);
+        } else if (gv.guard == ZC_GUARD_RECOVER) {
+            gs = "recarga da guarda (~34 frames)";
+            gc = ImVec4(1.0f, 0.87f, 0.35f, 1.0f);
+        } else if (gv.guard == ZC_GUARD_BUSY) {
+            gs = "ocupado (levando golpe/acao)";
+            gc = ImVec4(1.0f, 0.6f, 0.25f, 1.0f);
+        }
+        ImGui::TextColored(gc, "Guarda agora: %s", gs);
     }
     ImGui::Spacing();
     ImGui::Separator();

@@ -39,10 +39,17 @@ typedef struct {
     int tries, hits, streak, best, counters;
     int autos;     /* counters disparados pelo auto (Cima + Quadrado automático) */
     int teleports; /* defesas automáticas com R2 + R1 segurados (esquiva/guarda no frame do golpe) */
+    int guard;     /* online: por que a guarda certeira está (ou não) disponível agora, ver ZC_GUARD_* */
 } PortZcView;
+
+#define ZC_GUARD_NOLOCK 0 /* sem lock-on no adversário */
+#define ZC_GUARD_READY  1 /* janela da guarda no piso: dá para esquivar agora */
+#define ZC_GUARD_RECOVER 2 /* janela aberta ou em recarga */
+#define ZC_GUARD_BUSY   3 /* personagem não está livre (hitstun/ação) */
 
 void PortZc_View(PortZcView *out);
 void PortZc_ResetStats(void);
+void PortZc_GuardState(int d, int lockOn, int window, int free); /* gancho de btl_char_move.c: só lê */
 
 int PortZc_Auto(void);                                  /* ligado na aba Treino (também no online) */
 void PortZc_SetAuto(int on);
@@ -53,12 +60,13 @@ void PortZc_AutoPress(int d);                           /* registra o aperto sin
  * Auto Teleport / defesa (R2 + R1 segurados): no frame em que qualquer golpe encosta, faz a guarda certeira, que o
  * jogo troca pelo passo vazio (afterimage) nos rushes e agarres e usa como guarda nos golpes e blasts. `r1r2` é
  * calculado pelo gancho da luta. `guardReady` diz se online a janela da guarda pode abrir agora (o jogo exige
- * lock-on e a janela fora da recarga): sem isso apertar Circle não esquivaria e só gastaria a recarga. `blast` pede
- * Circle + direção (guarda + lado), que apara ki blasts como o Destructo Disc. Devolve 0 = nada, 1 = offline (o gancho
- * marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad deste blank foi corrigido e o rollback refaz
- * o frame).
+ * lock-on e a janela fora da recarga): sem isso apertar Circle não esquivaria e só gastaria a recarga. `mode` é
+ * 0 = rush/agarre (guarda certeira online), 1 = ki blast (Circle + direção, aparo) ou 2 = só offline (golpe comum:
+ * online o Auto Z-Counter cobre o primeiro hit e, no meio do combo, o jogo não deixa agir). Devolve 0 = nada, 1 =
+ * offline (o gancho marca a esquiva direto: flags 0x42..0x46 e 0x74/0x75), 2 = online (o pad deste blank foi
+ * corrigido e o rollback refaz o frame).
  */
-int PortZc_Defend(int d, int r1r2, int guardReady, int blast);
+int PortZc_Defend(int d, int r1r2, int guardReady, int mode);
 
 int PortZc_TeleportOn(void);
 void PortZc_SetTeleport(int on);
